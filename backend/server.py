@@ -13,6 +13,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 import numpy as np
 from itertools import combinations
 from id_routes import make_router
+from draws_routes import make_draws_router
 import random
 import asyncio
 import io
@@ -237,6 +238,7 @@ async def export_excel():
 
 app.include_router(api)
 app.include_router(make_router(db))
+app.include_router(make_draws_router(db, STATE, mask_of, decode))
 
 app.add_middleware(
     CORSMiddleware,

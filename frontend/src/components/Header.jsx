@@ -1,9 +1,10 @@
-import { Dice5, Trash2, Loader2, Hash } from "lucide-react";
+import { Dice5, Trash2, Loader2, Hash, BarChart3 } from "lucide-react";
 import { fmt } from "@/lib/api";
 
 const TABS = [
   { id: "sans", label: "Şans Topu", icon: Dice5 },
   { id: "ids", label: "Otomatik ID Üreteci", icon: Hash },
+  { id: "draws", label: "Çekilişler", icon: BarChart3 },
 ];
 
 const Header = ({ total, onClear, clearing, tab, onTab }) => (
@@ -27,8 +28,7 @@ const Header = ({ total, onClear, clearing, tab, onTab }) => (
             className={`tab ${tab === id ? "is-on" : ""}`}
           >
             <Icon className="h-4 w-4" />
-            <span className={id === "ids" ? "hidden sm:inline" : ""}>{label}</span>
-            {id === "ids" && <span className="sm:hidden">ID Üreteci</span>}
+            <span className="hidden sm:inline">{label}</span>
           </button>
         ))}
       </nav>

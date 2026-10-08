@@ -9,6 +9,7 @@ import FilterPanel from "@/components/FilterPanel";
 import Samples from "@/components/Samples";
 import ExportRules from "@/components/ExportRules";
 import IdGeneratorPage from "@/components/idgen/IdGeneratorPage";
+import DrawsPage from "@/components/draws/DrawsPage";
 
 const EMPTY = { total_combinations: 0, unique_five_combos: 0, generated_at: null };
 
@@ -65,7 +66,7 @@ function App() {
     <div className="app-bg min-h-screen text-slate-200">
       <Toaster theme="dark" position="top-right" richColors />
       <Header total={total} onClear={clear} clearing={clearing} tab={tab} onTab={setTab} />
-      {tab === "ids" ? <IdGeneratorPage /> : (
+      {tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
         <Hero stats={stats} onGenerate={generate} generating={generating} />
         <IdSearch total={total} resetKey={resetKey} />

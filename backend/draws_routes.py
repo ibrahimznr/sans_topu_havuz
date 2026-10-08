@@ -1,0 +1,181 @@
+import re
+import uuid
+from datetime import datetime, timezone
+from typing import Callable, List, Optional
+
+import numpy as np
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field, field_validator
+
+M34 = (1 << 34) - 1
+DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})|(\d{1,2})[./](\d{1,2})[./](\d{4})")
+
+
+class DrawIn(BaseModel):
+    draw_date: Optional[str] = None
+    main_numbers: List[int] = Field(min_length=5, max_length=5)
+    bonus_number: int = Field(ge=1, le=14)
+
+    @field_validator("main_numbers")
+    @classmethod
+    def check_main(cls, v):
+        if any(n < 1 or n > 34 for n in v):
+            raise ValueError("Ana sayılar 1-34 arasında olmalıdır.")
+        if len(set(v)) != 5:
+            raise ValueError("Ana sayılar birbirinden farklı olmalıdır.")
+        return sorted(v)
+
+    @field_validator("draw_date")
+    @classmethod
+    def check_date(cls, v):
+        if v in (None, ""):
+            return None
+        datetime.strptime(v, "%Y-%m-%d")
+        return v
+
+
+class Draw(DrawIn):
+    id: str
+    created_at: str
+
+
+class BulkIn(BaseModel):
+    text: str = Field(min_length=1, max_length=200_000)
+
+
+def parse_line(line: str) -> DrawIn:
+    date = None
+    m = DATE_RE.search(line)
+    if m:
+        date = m.group(1) or f"{m.group(4)}-{int(m.group(3)):02d}-{int(m.group(2)):02d}"
+        line = line[:m.start()] + " " + line[m.end():]
+    nums = [int(x) for x in re.findall(r"\d+", line)]
+    if len(nums) != 6:
+        raise ValueError("6 sayı gerekli (5 ana + 1 artı top)")
+    return DrawIn(draw_date=date, main_numbers=nums[:5], bonus_number=nums[5])
+
+
+def make_draws_router(db, state: dict, mask_of: Callable, decode: Callable) -> APIRouter:
+    router = APIRouter(prefix="/api/draws")
+    col = db.draws
+
+    async def insert(d: DrawIn) -> Draw:
+        if await col.find_one({"draw_date": d.draw_date, "main_numbers": d.main_numbers, "bonus_number": d.bonus_number}):
+            raise ValueError("Bu çekiliş zaten kayıtlı")
+        draw = Draw(**d.model_dump(), id=str(uuid.uuid4()), created_at=datetime.now(timezone.utc).isoformat())
+        await col.insert_one(draw.model_dump())
+        return draw
+
+    async def all_draws() -> List[Draw]:
+        docs = await col.find({}, {"_id": 0}).to_list(None)
+        draws = [Draw(**d) for d in docs]
+        return sorted(draws, key=lambda d: (d.draw_date or "", d.created_at), reverse=True)
+
+    async def batches_containing(idx: int) -> list:
+        docs = await col.database.id_batches.find(
+            {"ids": idx}, {"_id": 0, "id": 1, "created_at": 1, "params": 1}).to_list(20)
+        return [{"id": d["id"], "created_at": d["created_at"], "count": d["params"]["count"],
+                 "mean_type": d["params"]["mean_type"]} for d in docs]
+
+    def fmt(key) -> dict:
+        main, bonus = decode(key)
+        return {"main_numbers": main, "bonus_number": bonus, "formatted": f"{','.join(map(str, main))}+{bonus}"}
+
+    async def match(d: Draw, detail: bool) -> dict:
+        keys = state["keys"]
+        out = {"pool_size": int(keys.size), "exact_id": None, "bonus_match": False, "tiers": [], "four_matches": [], "in_id_batches": []}
+        if not keys.size:
+            return out
+        m = mask_of(d.main_numbers)
+        masks = keys & M34
+        bonus_ok = (keys >> 34) == d.bonus_number
+        hits = np.bitwise_count(masks & m)
+        exact = np.nonzero(masks == m)[0]
+        if exact.size:
+            i = int(exact[0])
+            out["exact_id"] = i + 1
+            out["bonus_match"] = bool(bonus_ok[i])
+            out["exact_combination"] = fmt(keys[i])
+        for k in (5, 4, 3, 2):
+            sel = hits == k
+            out["tiers"].append({"hits": k, "count": int(sel.sum()), "with_bonus": int((sel & bonus_ok).sum())})
+        if detail:
+            idx = np.nonzero(hits == 4)[0][:200]
+            out["four_matches"] = [{"id": int(i) + 1, "bonus_match": bool(bonus_ok[i]), **fmt(keys[i])} for i in idx]
+            if out["exact_id"]:
+                out["in_id_batches"] = await batches_containing(out["exact_id"])
+        return out
+
+    @router.post("", response_model=Draw)
+    async def add_draw(d: DrawIn):
+        try:
+            return await insert(d)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @router.post("/bulk")
+    async def add_bulk(body: BulkIn):
+        added, errors = 0, []
+        for no, line in enumerate(body.text.splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                await insert(parse_line(line))
+                added += 1
+            except ValueError as e:
+                msg = e.errors()[0]["msg"] if hasattr(e, "errors") else str(e)
+                errors.append({"line": no, "text": line.strip()[:80], "error": msg.replace("Value error, ", "")})
+        return {"added": added, "errors": errors}
+
+    @router.get("")
+    async def list_draws():
+        return [{**d.model_dump(), "match": await match(d, False)} for d in await all_draws()]
+
+    @router.get("/{draw_id}/matches")
+    async def draw_matches(draw_id: str):
+        doc = await col.find_one({"id": draw_id}, {"_id": 0})
+        if not doc:
+            raise HTTPException(404, "Çekiliş bulunamadı")
+        return await match(Draw(**doc), True)
+
+    @router.delete("/{draw_id}")
+    async def delete_draw(draw_id: str):
+        res = await col.delete_one({"id": draw_id})
+        if not res.deleted_count:
+            raise HTTPException(404, "Çekiliş bulunamadı")
+        return {"deleted": True}
+
+    @router.get("/stats/summary")
+    async def stats():
+        draws = await all_draws()
+        n = len(draws)
+        main_freq, bonus_freq = [0] * 35, [0] * 15
+        last_seen = {k: None for k in range(1, 35)}
+        for i, d in enumerate(draws):  # newest first
+            for x in d.main_numbers:
+                main_freq[x] += 1
+                if last_seen[x] is None:
+                    last_seen[x] = i
+            bonus_freq[d.bonus_number] += 1
+        main = [{"number": k, "count": main_freq[k], "percent": round(100 * main_freq[k] / n, 1) if n else 0,
+                 "draws_since": last_seen[k] if last_seen[k] is not None else n} for k in range(1, 35)]
+        bonus = [{"number": k, "count": bonus_freq[k]} for k in range(1, 15)]
+        by_count = sorted(main, key=lambda r: (-r["count"], r["number"]))
+        sums = [sum(d.main_numbers) for d in draws]
+        odds = [sum(x % 2 for x in d.main_numbers) for d in draws]
+        exact = sum(1 for d in draws if state["keys"].size and np.any((state["keys"] & M34) == mask_of(d.main_numbers)))
+        return {
+            "total_draws": n,
+            "main": main,
+            "bonus": bonus,
+            "most_frequent": by_count[:5],
+            "least_frequent": sorted(main, key=lambda r: (r["count"], r["number"]))[:5],
+            "most_overdue": sorted(main, key=lambda r: (-r["draws_since"], r["number"]))[:5],
+            "bonus_most": sorted(bonus, key=lambda r: (-r["count"], r["number"]))[:3],
+            "bonus_least": sorted(bonus, key=lambda r: (r["count"], r["number"]))[:3],
+            "avg_sum": round(sum(sums) / n, 1) if n else None,
+            "avg_odd": round(sum(odds) / n, 2) if n else None,
+            "pool_exact_hits": exact,
+        }
+
+    return router

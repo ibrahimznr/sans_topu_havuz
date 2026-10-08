@@ -80,3 +80,9 @@ select.field { appearance: none; background-image: linear-gradient(45deg, transp
 
 .id-chip { padding: .45rem .3rem; border-radius: 8px; background: rgba(30, 41, 59, .55); border: 1px solid rgba(51, 65, 85, .6); color: #cbd5e1; transition: border-color .15s ease, color .15s ease, background-color .15s ease; }
 .id-chip:hover { border-color: #f59e0b; color: #fcd34d; background: rgba(245, 158, 11, .08); }
+
+.ball-input { width: 3.1rem; padding: 0; text-align: center; font-weight: 700; border-radius: 999px; }
+.ball-input-main:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .2); }
+.ball-input-bonus { border-color: rgba(244, 63, 94, .5); }
+.ball-input-bonus:focus { border-color: #f43f5e; box-shadow: 0 0 0 3px rgba(244, 63, 94, .2); }
+input[type=date].field { color-scheme: dark; }
