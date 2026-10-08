@@ -8,9 +8,9 @@ const rules = [
   "5 ana sayı: 1–34 arasından, birbirinden farklı",
   "1 artı top (Şans Topu): 1–14 arasından",
   "Farklı beşli sayısı: C(34,5) = 278.256",
-  "Beşli × artı top olasılığı: 278.256 × 14 = 3.895.584",
-  "Üretilen her kolon (5 + 1) benzersizdir, tekrar etmez",
-  "Hedef havuz: 1.030.144 benzersiz kolon",
+  "Her beşli havuzda yalnızca bir kez yer alır (ikiz yok)",
+  "Artı top her kolon için rastgele seçilir",
+  "Hedef havuz: 278.256 benzersiz kolon",
 ];
 
 const ExportRules = ({ total }) => {

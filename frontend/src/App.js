@@ -8,6 +8,7 @@ import IdSearch from "@/components/IdSearch";
 import FilterPanel from "@/components/FilterPanel";
 import Samples from "@/components/Samples";
 import ExportRules from "@/components/ExportRules";
+import IdGeneratorPage from "@/components/idgen/IdGeneratorPage";
 
 const EMPTY = { total_combinations: 0, unique_five_combos: 0, generated_at: null };
 
@@ -16,6 +17,7 @@ function App() {
   const [generating, setGenerating] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [resetKey, setResetKey] = useState(0);
+  const [tab, setTab] = useState("sans");
 
   const loadStats = useCallback(async () => {
     try {
@@ -31,7 +33,7 @@ function App() {
   const generate = async () => {
     setGenerating(true);
     try {
-      const { data } = await api.post("/generate", { num_combinations: 1030144 });
+      const { data } = await api.post("/generate", { num_combinations: 278256 });
       toast.success(data.message);
       await loadStats();
       setResetKey((k) => k + 1);
@@ -62,7 +64,8 @@ function App() {
   return (
     <div className="app-bg min-h-screen text-slate-200">
       <Toaster theme="dark" position="top-right" richColors />
-      <Header total={total} onClear={clear} clearing={clearing} />
+      <Header total={total} onClear={clear} clearing={clearing} tab={tab} onTab={setTab} />
+      {tab === "ids" ? <IdGeneratorPage /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
         <Hero stats={stats} onGenerate={generate} generating={generating} />
         <IdSearch total={total} resetKey={resetKey} />
@@ -70,6 +73,7 @@ function App() {
         <Samples total={total} resetKey={resetKey} />
         <ExportRules total={total} />
       </main>
+      )}
     </div>
   );
 }

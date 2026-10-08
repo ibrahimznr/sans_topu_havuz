@@ -32,7 +32,7 @@ const Samples = ({ total, resetKey }) => {
         <div data-testid="samples-empty-state" className="text-center py-12 text-slate-500">
           <AlertCircle className="h-10 w-10 mx-auto mb-3 text-slate-700" />
           <p>Henüz kombinasyon oluşturulmadı</p>
-          <p className="text-sm mt-1">"1.030.144 Benzersiz Üret" butonuna tıklayın</p>
+          <p className="text-sm mt-1">"278.256 Benzersiz Üret" butonuna tıklayın</p>
         </div>
       ) : loading && !rows.length ? (
         <div className="flex justify-center py-12"><Loader2 className="h-7 w-7 animate-spin text-amber-400" /></div>

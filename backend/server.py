@@ -11,6 +11,8 @@ from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Font, PatternFill, Alignment
 import numpy as np
+from itertools import combinations
+from id_routes import make_router
 import random
 import asyncio
 import io
@@ -28,9 +30,9 @@ api = APIRouter(prefix="/api/kombinasyonlar")
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
-DEFAULT_COMBINATION_COUNT = 1030144
+DEFAULT_COMBINATION_COUNT = 278256
 MAX_UNIQUE_FIVES = 278256
-MAX_TOTAL = MAX_UNIQUE_FIVES * 14
+MAX_TOTAL = MAX_UNIQUE_FIVES
 CHUNK = 20000
 EXCEL_MAX_ROWS = 100000
 
@@ -84,16 +86,12 @@ def item(idx: int, key: int) -> dict:
 
 
 def generate_keys(num: int, seed: Optional[int]) -> np.ndarray:
-    rng = random.Random(seed)
-    seen = set()
-    out = []
-    pool = range(1, 35)
-    while len(out) < num:
-        k = mask_of(rng.sample(pool, 5)) | (rng.randint(1, 14) << 34)
-        if k not in seen:
-            seen.add(k)
-            out.append(k)
-    return np.array(out, dtype=np.int64)
+    # every 5-number set appears exactly once (no twins), bonus is random
+    rng = np.random.default_rng(seed)
+    masks = np.array([mask_of(c) for c in combinations(range(1, 35), 5)], dtype=np.int64)
+    rng.shuffle(masks)
+    bonus = rng.integers(1, 15, size=masks.size, dtype=np.int64)
+    return (masks | (bonus << 34))[:num]
 
 
 async def persist(keys: np.ndarray, generated_at: str):
@@ -132,7 +130,7 @@ async def generate(req: GenerateRequest):
     if req.num_combinations <= 0:
         raise HTTPException(400, "Kombinasyon sayısı pozitif olmalıdır")
     if req.num_combinations > MAX_TOTAL:
-        raise HTTPException(400, f"Maksimum {MAX_TOTAL:,} kombinasyon üretilebilir (278.256 beşli × 14 bonus)".replace(",", "."))
+        raise HTTPException(400, "Maksimum 278.256 kombinasyon üretilebilir (her beşli yalnızca bir kez)")
     async with LOCK:
         keys = await asyncio.to_thread(generate_keys, req.num_combinations, req.seed)
         generated_at = datetime.now(timezone.utc).isoformat()
@@ -238,6 +236,7 @@ async def export_excel():
 
 
 app.include_router(api)
+app.include_router(make_router(db))
 
 app.add_middleware(
     CORSMiddleware,

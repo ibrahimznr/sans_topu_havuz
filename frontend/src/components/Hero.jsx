@@ -22,7 +22,7 @@ const Hero = ({ stats, onGenerate, generating }) => (
         </p>
         <button data-testid="generate-all-combinations-button" onClick={onGenerate} disabled={generating} className="btn btn-primary btn-lg mt-8">
           {generating ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
-          {generating ? "Üretiliyor..." : "1.030.144 Benzersiz Üret"}
+          {generating ? "Üretiliyor..." : "278.256 Benzersiz Üret"}
         </button>
       </div>
       <div className="panel p-6 sm:p-7">
@@ -38,7 +38,7 @@ const Hero = ({ stats, onGenerate, generating }) => (
           <Stat label="Son üretim" value={stats.generated_at ? new Date(stats.generated_at).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : "—"} testId="generated-at-value" />
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500 mt-6">
-          <Layers className="h-3.5 w-3.5" /> Hedef: 1.030.144 benzersiz kolon
+          <Layers className="h-3.5 w-3.5" /> Hedef: 278.256 benzersiz kolon
         </div>
       </div>
     </div>

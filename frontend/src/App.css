@@ -65,3 +65,18 @@ body { font-family: "IBM Plex Sans", system-ui, sans-serif; background: #090d16;
 .pop { animation: pop .3s ease both; }
 
 input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+.tab { display: inline-flex; align-items: center; gap: .4rem; height: 2.1rem; padding: 0 .85rem; border-radius: 999px; font-size: .8rem; font-weight: 600; color: #94a3b8; transition: background-color .18s ease, color .18s ease; white-space: nowrap; }
+.tab:hover { color: #e2e8f0; }
+.tab.is-on { background: #f59e0b; color: #0b0f19; }
+
+select.field { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%), linear-gradient(135deg, #94a3b8 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 2.5rem; font-family: "IBM Plex Sans", sans-serif; }
+
+.choice { display: flex; align-items: flex-start; gap: .75rem; padding: .9rem 1rem; border-radius: 14px; border: 1px solid #334155; background: rgba(15, 23, 42, .6); transition: border-color .18s ease, background-color .18s ease; }
+.choice:hover { border-color: #64748b; }
+.choice.is-on { border-color: #f59e0b; background: rgba(245, 158, 11, .07); }
+.choice-dot { margin-top: .2rem; width: 14px; height: 14px; border-radius: 999px; border: 2px solid #475569; flex-shrink: 0; transition: border-color .18s ease, box-shadow .18s ease; }
+.choice.is-on .choice-dot { border-color: #f59e0b; box-shadow: inset 0 0 0 3px #0f172a, inset 0 0 0 7px #f59e0b; }
+
+.id-chip { padding: .45rem .3rem; border-radius: 8px; background: rgba(30, 41, 59, .55); border: 1px solid rgba(51, 65, 85, .6); color: #cbd5e1; transition: border-color .15s ease, color .15s ease, background-color .15s ease; }
+.id-chip:hover { border-color: #f59e0b; color: #fcd34d; background: rgba(245, 158, 11, .08); }
