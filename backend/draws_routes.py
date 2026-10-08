@@ -1,3 +1,5 @@
+import asyncio
+import io
 import re
 import uuid
 from datetime import datetime, timezone
@@ -5,6 +7,8 @@ from typing import Callable, List, Optional
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from openpyxl import Workbook
 from pydantic import BaseModel, Field, field_validator
 
 M34 = (1 << 34) - 1
@@ -144,6 +148,41 @@ def make_draws_router(db, state: dict, mask_of: Callable, decode: Callable) -> A
         if not res.deleted_count:
             raise HTTPException(404, "Çekiliş bulunamadı")
         return {"deleted": True}
+
+    def build_excel(rows: list, st: dict) -> io.BytesIO:
+        wb = Workbook(write_only=True)
+        ws = wb.create_sheet("Çekilişler")
+        ws.append(["Tarih", "Sayı 1", "Sayı 2", "Sayı 3", "Sayı 4", "Sayı 5", "Artı", "Format", "Havuz ID",
+                   "Havuz Artı Top", "Artı Tuttu", "5 Tutan", "4 Tutan", "3 Tutan", "2 Tutan"])
+        for d, m in rows:
+            tiers = {t["hits"]: t["count"] for t in m["tiers"]}
+            ws.append([d.draw_date or "", *d.main_numbers, d.bonus_number,
+                       f"{','.join(map(str, d.main_numbers))}+{d.bonus_number}", m["exact_id"] or "",
+                       m.get("exact_combination", {}).get("bonus_number", ""),
+                       ("Evet" if m["bonus_match"] else "Hayır") if m["exact_id"] else "",
+                       *[tiers.get(k, "") for k in (5, 4, 3, 2)]])
+        fs = wb.create_sheet("Sayı Frekansları")
+        fs.append(["Ana Sayı", "Çıkma", "Yüzde", "Son Çıkıştan Beri (çekiliş)"])
+        for r in st["main"]:
+            fs.append([r["number"], r["count"], r["percent"], r["draws_since"]])
+        fs.append([])
+        fs.append(["Artı Top", "Çıkma"])
+        for r in st["bonus"]:
+            fs.append([r["number"], r["count"]])
+        out = io.BytesIO()
+        wb.save(out)
+        out.seek(0)
+        return out
+
+    @router.get("/export-excel")
+    async def export_excel():
+        draws = await all_draws()
+        if not draws:
+            raise HTTPException(400, "Dışa aktarılacak çekiliş yok")
+        rows = [(d, await match(d, False)) for d in draws]
+        out = await asyncio.to_thread(build_excel, rows, await stats())
+        return StreamingResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                 headers={"Content-Disposition": f"attachment; filename=cekilisler_{len(draws)}.xlsx"})
 
     @router.get("/stats/summary")
     async def stats():

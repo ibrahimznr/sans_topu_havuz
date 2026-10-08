@@ -3,6 +3,7 @@ import "@/App.css";
 import { Toaster, toast } from "sonner";
 import api from "@/lib/api";
 import Header from "@/components/Header";
+import Sidebar from "@/components/Sidebar";
 import Hero from "@/components/Hero";
 import IdSearch from "@/components/IdSearch";
 import FilterPanel from "@/components/FilterPanel";
@@ -19,6 +20,9 @@ function App() {
   const [clearing, setClearing] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [tab, setTab] = useState("sans");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar-collapsed") === "1");
+  const toggleCollapsed = () => setCollapsed((c) => { localStorage.setItem("sidebar-collapsed", c ? "0" : "1"); return !c; });
 
   const loadStats = useCallback(async () => {
     try {
@@ -63,9 +67,11 @@ function App() {
   const total = stats.total_combinations;
 
   return (
-    <div className="app-bg min-h-screen text-slate-200">
+    <div className="app-bg min-h-screen text-slate-200 flex">
       <Toaster theme="dark" position="top-right" richColors />
-      <Header total={total} onClear={clear} clearing={clearing} tab={tab} onTab={setTab} />
+      <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} total={total} />
+      <div className="flex-1 min-w-0">
+      <Header total={total} onClear={clear} clearing={clearing} tab={tab} onMenu={() => setMenuOpen(true)} />
       {tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
         <Hero stats={stats} onGenerate={generate} generating={generating} />
@@ -75,6 +81,7 @@ function App() {
         <ExportRules total={total} />
       </main>
       )}
+      </div>
     </div>
   );
 }

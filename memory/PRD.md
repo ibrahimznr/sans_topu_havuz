@@ -19,3 +19,7 @@ FastAPI (/api/kombinasyonlar/*) + numpy in-memory index (key = 34-bit mask | bon
 - New "Çekilişler" tab (/api/draws): manual + bulk draw entry (MongoDB `draws`), each draw matched to the Şans Topu pool (exact ID, bonus match, 5/4/3/2-hit tier counts, 4-hit ID list, which saved ID lists contain the ID). Stats dashboard: most/least frequent, longest-unseen, bonus freq, avg sum/odd, recharts bar charts. Tested 100%.
 ## Backlog
 - Fetch draw results automatically from an official source, pair/triple frequency, date range filter
+
+## Iteration 4 (2026-06)
+- Draws Excel export: GET /api/draws/export-excel (sheet Çekilişler with pool ID/bonus match/tier counts + Sayı Frekansları sheet); button draws-excel-export-button.
+- Top tabs replaced by collapsible left sidebar (Sidebar.jsx; collapse state in localStorage; mobile off-canvas drawer with hamburger).

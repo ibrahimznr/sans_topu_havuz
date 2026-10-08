@@ -66,9 +66,6 @@ body { font-family: "IBM Plex Sans", system-ui, sans-serif; background: #090d16;
 
 input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 
-.tab { display: inline-flex; align-items: center; gap: .4rem; height: 2.1rem; padding: 0 .85rem; border-radius: 999px; font-size: .8rem; font-weight: 600; color: #94a3b8; transition: background-color .18s ease, color .18s ease; white-space: nowrap; }
-.tab:hover { color: #e2e8f0; }
-.tab.is-on { background: #f59e0b; color: #0b0f19; }
 
 select.field { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%), linear-gradient(135deg, #94a3b8 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 2.5rem; font-family: "IBM Plex Sans", sans-serif; }
 
@@ -86,3 +83,8 @@ select.field { appearance: none; background-image: linear-gradient(45deg, transp
 .ball-input-bonus { border-color: rgba(244, 63, 94, .5); }
 .ball-input-bonus:focus { border-color: #f43f5e; box-shadow: 0 0 0 3px rgba(244, 63, 94, .2); }
 input[type=date].field { color-scheme: dark; }
+
+.side { transition: width .25s cubic-bezier(.2,.7,.2,1), transform .28s cubic-bezier(.2,.7,.2,1); }
+.side-item { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .7rem .8rem; border-radius: 12px; color: #94a3b8; border: 1px solid transparent; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
+.side-item:hover { background: rgba(30, 41, 59, .6); color: #e2e8f0; }
+.side-item.is-on { background: rgba(245, 158, 11, .12); color: #fcd34d; border-color: rgba(245, 158, 11, .35); }
