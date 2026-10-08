@@ -1,0 +1,253 @@
+from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from dotenv import load_dotenv
+from starlette.middleware.cors import CORSMiddleware
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel
+from typing import List, Optional
+from datetime import datetime, timezone
+from pathlib import Path
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
+from openpyxl.styles import Font, PatternFill, Alignment
+import numpy as np
+import random
+import asyncio
+import io
+import os
+import logging
+
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
+
+client = AsyncIOMotorClient(os.environ['MONGO_URL'])
+db = client[os.environ['DB_NAME']]
+
+app = FastAPI()
+api = APIRouter(prefix="/api/kombinasyonlar")
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO)
+
+DEFAULT_COMBINATION_COUNT = 1030144
+MAX_UNIQUE_FIVES = 278256
+MAX_TOTAL = MAX_UNIQUE_FIVES * 14
+CHUNK = 20000
+EXCEL_MAX_ROWS = 100000
+
+# In-memory index: key = 34-bit mask of main numbers | (bonus << 34)
+STATE = {"keys": np.zeros(0, dtype=np.int64), "generated_at": None}
+LOCK = asyncio.Lock()
+
+
+class GenerateRequest(BaseModel):
+    num_combinations: int = DEFAULT_COMBINATION_COUNT
+    seed: Optional[int] = None
+
+
+class FilterRequest(BaseModel):
+    main_numbers: List[int]
+    bonus_number: Optional[int] = None
+
+
+class CombinationItem(BaseModel):
+    index: int
+    main_numbers: List[int]
+    bonus_number: int
+    formatted: str
+
+
+class FilterResult(BaseModel):
+    found: bool
+    total_found: int
+    results: List[CombinationItem]
+    message: str
+
+
+def mask_of(nums):
+    m = 0
+    for n in nums:
+        m |= 1 << (n - 1)
+    return m
+
+
+def decode(key: int):
+    key = int(key)
+    mask = key & ((1 << 34) - 1)
+    main = [i + 1 for i in range(34) if mask >> i & 1]
+    return main, key >> 34
+
+
+def item(idx: int, key: int) -> dict:
+    main, bonus = decode(key)
+    return {"index": idx, "main_numbers": main, "bonus_number": bonus,
+            "formatted": f"{','.join(map(str, main))}+{bonus}"}
+
+
+def generate_keys(num: int, seed: Optional[int]) -> np.ndarray:
+    rng = random.Random(seed)
+    seen = set()
+    out = []
+    pool = range(1, 35)
+    while len(out) < num:
+        k = mask_of(rng.sample(pool, 5)) | (rng.randint(1, 14) << 34)
+        if k not in seen:
+            seen.add(k)
+            out.append(k)
+    return np.array(out, dtype=np.int64)
+
+
+async def persist(keys: np.ndarray, generated_at: str):
+    await db.kombinasyon_chunks.delete_many({})
+    docs = [{"_id": i, "keys": keys[s:s + CHUNK].tolist()} for i, s in enumerate(range(0, len(keys), CHUNK))]
+    if docs:
+        await db.kombinasyon_chunks.insert_many(docs)
+    await db.kombinasyon_meta.replace_one(
+        {"_id": "meta"}, {"_id": "meta", "count": int(len(keys)), "generated_at": generated_at}, upsert=True)
+
+
+@app.on_event("startup")
+async def load_from_db():
+    meta = await db.kombinasyon_meta.find_one({"_id": "meta"})
+    if not meta:
+        return
+    chunks = await db.kombinasyon_chunks.find({}).sort("_id", 1).to_list(None)
+    keys = [k for c in chunks for k in c["keys"]]
+    if len(keys) == meta["count"]:
+        STATE["keys"] = np.array(keys, dtype=np.int64)
+        STATE["generated_at"] = meta.get("generated_at")
+        logger.info("Loaded %d combinations from MongoDB", len(keys))
+
+
+@api.get("/stats")
+async def get_stats():
+    keys = STATE["keys"]
+    fives = int(np.unique(keys & ((1 << 34) - 1)).size) if keys.size else 0
+    return {"total_combinations": int(keys.size), "unique_five_combos": fives,
+            "default_target": DEFAULT_COMBINATION_COUNT, "generated_at": STATE["generated_at"],
+            "storage": "mongodb"}
+
+
+@api.post("/generate")
+async def generate(req: GenerateRequest):
+    if req.num_combinations <= 0:
+        raise HTTPException(400, "Kombinasyon sayısı pozitif olmalıdır")
+    if req.num_combinations > MAX_TOTAL:
+        raise HTTPException(400, f"Maksimum {MAX_TOTAL:,} kombinasyon üretilebilir (278.256 beşli × 14 bonus)".replace(",", "."))
+    async with LOCK:
+        keys = await asyncio.to_thread(generate_keys, req.num_combinations, req.seed)
+        generated_at = datetime.now(timezone.utc).isoformat()
+        await persist(keys, generated_at)
+        STATE["keys"], STATE["generated_at"] = keys, generated_at
+    n = f"{len(keys):,}".replace(",", ".")
+    return {"generated_count": int(len(keys)), "total_count": int(len(keys)),
+            "message": f"{n} benzersiz kombinasyon oluşturuldu ve MongoDB'ye kaydedildi."}
+
+
+@api.post("/clear")
+async def clear():
+    async with LOCK:
+        count = int(STATE["keys"].size)
+        STATE["keys"], STATE["generated_at"] = np.zeros(0, dtype=np.int64), None
+        await db.kombinasyon_chunks.delete_many({})
+        await db.kombinasyon_meta.delete_many({})
+    n = f"{count:,}".replace(",", ".")
+    return {"cleared_count": count, "message": f"{n} kombinasyon silindi. Önbellek temizlendi."}
+
+
+@api.get("/combination/{index}", response_model=CombinationItem)
+async def get_combination(index: int):
+    keys = STATE["keys"]
+    if index < 1 or index > keys.size:
+        raise HTTPException(404, f"{index}. kombinasyon bulunamadı! Lütfen 1-{keys.size} arasında bir sayı girin.")
+    return item(index, keys[index - 1])
+
+
+@api.post("/filter", response_model=FilterResult)
+async def filter_combinations(req: FilterRequest):
+    keys = STATE["keys"]
+    empty = {"found": False, "total_found": 0, "results": []}
+    if not keys.size:
+        return {**empty, "message": "Önbellek boş! Önce kombinasyon oluşturun."}
+    main = req.main_numbers
+    if len(main) != 5:
+        return {**empty, "message": "Tam olarak 5 ana sayı seçmelisiniz."}
+    if any(n < 1 or n > 34 for n in main):
+        return {**empty, "message": "Ana sayılar 1-34 arasında olmalıdır."}
+    if len(set(main)) != 5:
+        return {**empty, "message": "Ana sayılar birbirinden farklı olmalıdır."}
+    bonus = req.bonus_number
+    if bonus is not None and not 1 <= bonus <= 14:
+        return {**empty, "message": "Bonus sayı 1-14 arasında olmalıdır."}
+
+    m = mask_of(main)
+    if bonus is None:
+        idxs = np.nonzero((keys & ((1 << 34) - 1)) == m)[0]
+    else:
+        idxs = np.nonzero(keys == (m | (bonus << 34)))[0]
+    results = [item(int(i) + 1, keys[i]) for i in idxs[:100]]
+    total = int(idxs.size)
+    if total:
+        msg = (f"Seçilen 5 ana sayı ile {total} kombinasyon bulundu (tüm bonus değerleri)"
+               if bonus is None else f"Kombinasyon {total} kez bulundu!")
+    else:
+        msg = "Bu ana sayılarla kombinasyon bulunamadı." if bonus is None else "Bu kombinasyon bulunamadı."
+    return {"found": bool(total), "total_found": total, "results": results, "message": msg}
+
+
+@api.get("/sample", response_model=List[CombinationItem])
+async def sample(count: int = 5):
+    keys = STATE["keys"]
+    if not keys.size:
+        return []
+    picks = sorted(random.sample(range(keys.size), min(max(count, 1), keys.size, 50)))
+    return [item(i + 1, keys[i]) for i in picks]
+
+
+def build_excel(keys: np.ndarray) -> io.BytesIO:
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet("Kombinasyonlar")
+    ws.freeze_panes = "A2"
+    for col, w in zip("ABCDEFGH", [12, 9, 9, 9, 9, 9, 9, 20]):
+        ws.column_dimensions[col].width = w
+    fill = PatternFill(start_color="1F4E79", end_color="1F4E79", fill_type="solid")
+    font = Font(name="Arial", size=11, bold=True, color="FFFFFF")
+    header = []
+    for h in ["Sıra", "Sayı 1", "Sayı 2", "Sayı 3", "Sayı 4", "Sayı 5", "Bonus", "Format"]:
+        c = WriteOnlyCell(ws, value=h)
+        c.fill, c.font, c.alignment = fill, font, Alignment(horizontal="center")
+        header.append(c)
+    ws.append(header)
+    for i, k in enumerate(keys[:EXCEL_MAX_ROWS].tolist(), 1):
+        main, bonus = decode(k)
+        ws.append([i, *main, bonus, f"{','.join(map(str, main))}+{bonus}"])
+    out = io.BytesIO()
+    wb.save(out)
+    out.seek(0)
+    return out
+
+
+@api.get("/export-excel")
+async def export_excel():
+    keys = STATE["keys"]
+    if not keys.size:
+        raise HTTPException(400, "Önce kombinasyon oluşturmanız gerekiyor!")
+    out = await asyncio.to_thread(build_excel, keys)
+    filename = f"sans_topu_kombinasyonlari_{keys.size}.xlsx"
+    return StreamingResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+
+app.include_router(api)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.on_event("shutdown")
+async def shutdown_db_client():
+    client.close()

@@ -1,0 +1,67 @@
+@import url("https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800,900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700;800&display=swap");
+
+body { font-family: "IBM Plex Sans", system-ui, sans-serif; background: #090d16; }
+.font-display { font-family: "Cabinet Grotesk", "IBM Plex Sans", sans-serif; }
+.font-mono, code { font-family: "JetBrains Mono", Menlo, monospace; }
+::selection { background: #f59e0b; color: #090d16; }
+
+.app-bg {
+  background-color: #090d16;
+  background-image:
+    radial-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.glass { background: rgba(9, 13, 22, 0.72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+
+.panel {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid #1e293b;
+  border-radius: 18px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.6);
+}
+
+.btn {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  height: 2.5rem; padding: 0 1rem; border-radius: 999px;
+  font-size: 0.875rem; font-weight: 600; white-space: nowrap;
+  transition: background-color .18s ease, transform .18s ease, border-color .18s ease, color .18s ease, opacity .18s ease;
+}
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-lg { height: 3.25rem; padding: 0 1.6rem; font-size: 1rem; }
+.btn-primary { background: #f59e0b; color: #0b0f19; }
+.btn-primary:hover:not(:disabled) { background: #fbbf24; transform: translateY(-1px); }
+.btn-ghost { background: rgba(30, 41, 59, 0.6); color: #e2e8f0; border: 1px solid #334155; }
+.btn-ghost:hover:not(:disabled) { border-color: #f59e0b; color: #fcd34d; }
+.btn-danger { background: rgba(239, 68, 68, 0.1); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+.btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.2); }
+
+.field {
+  height: 2.75rem; padding: 0 1rem; border-radius: 12px;
+  background: #0b1220; border: 1px solid #334155; color: #f8fafc;
+  font-family: "JetBrains Mono", monospace;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.field:focus { outline: none; border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18); }
+
+.ball-main { background: linear-gradient(140deg, #3b82f6, #1d4ed8); color: #fff; box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.35) inset, 0 4px 14px -4px rgba(59, 130, 246, 0.6); }
+.ball-bonus { background: linear-gradient(140deg, #f43f5e, #b91c1c); color: #fff; box-shadow: 0 0 0 1px rgba(253, 164, 175, 0.35) inset, 0 4px 14px -4px rgba(239, 68, 68, 0.6); }
+
+.pick {
+  background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(51, 65, 85, 0.7); color: #cbd5e1;
+  transition: transform .15s ease, background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.pick:disabled { opacity: 0.3; cursor: not-allowed; }
+.pick-main:hover:not(:disabled) { border-color: #3b82f6; color: #93c5fd; transform: translateY(-1px); }
+.pick-bonus:hover:not(:disabled) { border-color: #f43f5e; color: #fda4af; transform: translateY(-1px); }
+.pick-main.is-on { background: #2563eb; border-color: #60a5fa; color: #fff; box-shadow: 0 0 14px rgba(59, 130, 246, 0.55); transform: scale(1.06); }
+.pick-bonus.is-on { background: #e11d48; border-color: #fb7185; color: #fff; box-shadow: 0 0 14px rgba(239, 68, 68, 0.55); transform: scale(1.06); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .55s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.pop { animation: pop .3s ease both; }
+
+input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }

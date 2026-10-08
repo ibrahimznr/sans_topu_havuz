@@ -1,0 +1,129 @@
+{
+  "project_name": "Şans Topu Kombinasyon & Tahmin Üretici",
+  "archetype": "Swiss & Precision Lottery Terminal (Modern Dark Glass + Amber / Cobalt Kinetic Accents)",
+  "app_type": "single_page_dashboard_tool",
+  "language": "tr",
+  "theme": "dark",
+  "typography": {
+    "font_family_heading": "Cabinet Grotesk, Outfit, system-ui, sans-serif",
+    "font_family_body": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+    "font_family_mono": "JetBrains Mono, Menlo, monospace",
+    "hierarchy": {
+      "h1": "text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight",
+      "h2": "text-xl sm:text-2xl font-bold tracking-tight",
+      "h3": "text-lg sm:text-xl font-semibold tracking-normal",
+      "h4": "text-base sm:text-lg font-medium",
+      "body": "text-sm sm:text-base font-normal leading-relaxed",
+      "label": "text-xs font-semibold uppercase tracking-wider text-slate-400",
+      "mono_ball": "font-mono font-black text-sm sm:text-base tabular-nums"
+    }
+  },
+  "colors": {
+    "background": "#090d16",
+    "surface": "#0f172a",
+    "surface_secondary": "#1e293b",
+    "border_subtle": "#1e293b",
+    "border_strong": "#334155",
+    "primary_accent": "#f59e0b",
+    "primary_accent_hover": "#d97706",
+    "bonus_accent": "#ef4444",
+    "bonus_accent_hover": "#dc2626",
+    "bonus_pill_bg": "#450a0a",
+    "bonus_pill_border": "#991b1b",
+    "main_ball_bg": "#0f172a",
+    "main_ball_border": "#3b82f6",
+    "main_ball_text": "#60a5fa",
+    "main_ball_selected_bg": "linear-gradient(135deg, #2563eb, #1d4ed8)",
+    "main_ball_selected_text": "#ffffff",
+    "bonus_ball_selected_bg": "linear-gradient(135deg, #ef4444, #b91c1c)",
+    "bonus_ball_selected_text": "#ffffff",
+    "text_primary": "#f8fafc",
+    "text_muted": "#94a3b8",
+    "success": "#10b981",
+    "warning": "#f59e0b"
+  },
+  "layout_strategy": {
+    "max_width": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8",
+    "grid_structure": "Bento dashboard with tight functional rhythm",
+    "sections": [
+      {
+        "id": "header",
+        "title": "Sticky Top Navigation & Control Ribbon",
+        "desc": "Glassmorphism bar with Brand, 1.030.144 live counter badge, MongoDB status badge, clear cache button"
+      },
+      {
+        "id": "hero_stats",
+        "title": "Ana Kombinasyon Motoru & İstatistik Kartları",
+        "desc": "Top stats row: Toplam Kombinasyon (C(34,5) * 14 = 278.256 * 14 = 1.030.144), '1.030.144 Benzersiz Üret' hero trigger button, Bellek/DB Durumu, Hızlı Temizle"
+      },
+      {
+        "id": "id_search_section",
+        "title": "Kombinasyon Sıra No (ID) Sorgulama",
+        "desc": "Index input (1 - 1.030.144), instant lookup mathematical mapping, visual display with 5 glowing main balls + 1 red bonus ball and formatted string"
+      },
+      {
+        "id": "filter_interactive_panel",
+        "title": "İnteraktif Sayı & Joker Seçim Paneli (1-34 ve 1-14)",
+        "desc": "Dual number selection grid: 34 main numbers (pick up to 5 or exact 5) + 14 bonus numbers (optional 1). Fast clear, randomize, and query triggers"
+      },
+      {
+        "id": "filter_results_table",
+        "title": "Filtrelenen Sonuçlar Tablosu & Excel Aktarımı",
+        "desc": "Paginated, high-performance table with Sıra, 5 Ana Top (blue glowing badge), Bonus Top (+X kırmızı badge), Formatlı Gösterim, and Excel Export button"
+      },
+      {
+        "id": "random_sample_combinations",
+        "title": "Rastgele 5 Şanslı Kolon / Canlı Kupon Simülatörü",
+        "desc": "Visual lottery slip presentation of 5 lucky combinations with one-click 'Yeni 5 Kolon Üret' refresh animation and copy to clipboard"
+      },
+      {
+        "id": "rules_info_box",
+        "title": "Şans Topu Kurallar & Matematiksel Analiz Kutusu",
+        "desc": "Combinatorics explanation: C(34,5) = 278.256 ana küme, 14 joker ile toplam 1.030.144 benzersiz kolon; çekiliş günleri ve ikramiye kademeleri"
+      }
+    ]
+  },
+  "component_specifications": {
+    "ball_style": {
+      "main_ball": "w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-mono font-bold text-xs sm:text-sm border shadow-sm transition-all duration-150",
+      "main_ball_inactive": "bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-blue-500 hover:text-blue-300 hover:bg-slate-800",
+      "main_ball_active": "bg-blue-600 border-blue-400 text-white shadow-[0_0_12px_rgba(59,130,246,0.6)] scale-105",
+      "bonus_ball_inactive": "bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-rose-500 hover:text-rose-300 hover:bg-slate-800",
+      "bonus_ball_active": "bg-rose-600 border-rose-400 text-white shadow-[0_0_12px_rgba(239,68,68,0.6)] scale-105"
+    },
+    "excel_export": "Button with lucide FileSpreadsheet icon, triggers xlsx client export or backend CSV/XLSX download for filtered records",
+    "mongo_sync": "Status badge showing 'MongoDB Aktif' with green pulsating radar dot",
+    "cache_clear": "Alert dialog or instant toast clearing localStorage / backend indexed state with Sonner notification"
+  },
+  "required_data_testids": [
+    "app-header",
+    "app-title",
+    "generate-all-combinations-button",
+    "clear-cache-button",
+    "id-search-input",
+    "id-search-submit-button",
+    "id-search-result-container",
+    "id-search-formatted-string",
+    "filter-main-numbers-grid",
+    "filter-bonus-numbers-grid",
+    "filter-clear-selection-button",
+    "filter-apply-button",
+    "filter-results-table",
+    "filter-results-count",
+    "excel-export-button",
+    "random-samples-container",
+    "refresh-random-samples-button",
+    "rules-info-box",
+    "db-status-badge"
+  ],
+  "instructions_to_main_agent": [
+    "Use JavaScript (.js, .jsx) only - no TypeScript (.tsx) files.",
+    "Implement the Turkish interface precisely: 'Şans Topu Tahmin Üretici', '1.030.144 Benzersiz Üret', 'Önbelleği Temizle', 'Sıra No ile Ara', 'Seçilen Ana Sayılar (5 Adet)', 'Bonus Seçimi (1 Adet)', 'Excel'e Aktar'.",
+    "The total combination formula for Şans Topu is C(34, 5) * 14 = 278,256 * 14 = 1,030,144 combinations. Ensure the math calculation algorithm (lexicographical index <-> combination) is accurate, fast, and instant for index 1 to 1,030,144 so any ID search is sub-millisecond.",
+    "Persist generation status and queries in MongoDB on backend (FastAPI), with endpoints: /api/stats, /api/generate, /api/clear, /api/lookup/:id, /api/filter, /api/random, /api/export-excel.",
+    "Support instant visual feedback when clicking numbers in the 1-34 grid (max 5) and 1-14 bonus grid (1 bonus). Provide quick selection buttons: 'Rastgele 5+1 Seç', 'Temizle'.",
+    "Format each result string strictly as: 5 main balls separated by comma, plus bonus ball with '+' (e.g., '5, 12, 23, 27, 34 + 8').",
+    "Use Sonner for toasts upon actions (e.g., 'Kombinasyonlar hazırlandı', 'Önbellek temizlendi', 'Excel dosyası indirildi').",
+    "Include every data-testid required in required_data_testids for robust automated testing."
+  ]
+}

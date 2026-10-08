@@ -1,0 +1,21 @@
+export const Ball = ({ n, bonus = false, size = "md", testId }) => {
+  const s = size === "sm" ? "w-8 h-8 text-xs" : size === "lg" ? "w-12 h-12 text-base sm:w-14 sm:h-14 sm:text-lg" : "w-10 h-10 text-sm";
+  return (
+    <span
+      data-testid={testId}
+      className={`ball ${bonus ? "ball-bonus" : "ball-main"} ${s} rounded-full inline-flex items-center justify-center font-mono font-bold tabular-nums shrink-0`}
+    >
+      {n}
+    </span>
+  );
+};
+
+export const ComboBalls = ({ main, bonus, size = "sm", testIdPrefix }) => (
+  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+    {main.map((n, i) => (
+      <Ball key={i} n={n} size={size} testId={testIdPrefix ? `${testIdPrefix}-main-${i}` : undefined} />
+    ))}
+    <span className="text-slate-500 font-mono px-0.5">+</span>
+    <Ball n={bonus} bonus size={size} testId={testIdPrefix ? `${testIdPrefix}-bonus` : undefined} />
+  </div>
+);
