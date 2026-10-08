@@ -1,0 +1,22 @@
+{
+  "summary": "Full-stack testing of new Çekilişler feature. Backend: 14 new pytest tests for /api/draws covering validation (422), create+sort, duplicate rejection (400), list+match (pool_size=278256, tiers 1/145/4060/36540), exact_id consistency with /kombinasyonlar/combination/{id}, 404 cases, delete, bulk parsing (dd.mm.yyyy / yyyy-mm-dd / no-date / bad lines), stats summary (freq counts, bonus counts, most/least/overdue/avg_sum, pool_exact_hits). All 14 PASSED. Regression suite (test_kombinasyonlar.py + test_id_generator.py, 35 tests) all PASSED. Frontend: Çekilişler tab loads, all KPIs (kpi-total-draws-value, kpi-most-value, kpi-least-value, kpi-avg-sum) render; main-freq-chart, bonus-freq-chart, list-most/least/overdue/bonus all present; draw-row-<id> + draw-exact-<id> show 'ID #N' with bonus status; draw-expand reveals tier-*, four-matches-*, draw-batches-*; submit button properly disabled when invalid, enabled when valid; add+delete+bulk flows all work and update stats. 3 seed draws preserved.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_draws.py", "/app/test_reports/pytest/draws_results.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "draws_routes.py line 126: ValueError does not have .errors(); the hasattr check handles pydantic ValidationError but inside the except ValueError clause that will almost always be plain ValueError. Harmless but dead branch.",
+    "stats_summary.main_overdue uses -r['draws_since'] which gives most recently seen first (lowest draws_since not newest wait). draws_since=0 means seen in newest draw. Current sort key r: (-draws_since, number) returns LARGEST draws_since first (longest unseen) which matches 'most overdue' naming — correct, but 'None' overdue numbers get draws_since=n which is treated identically to numbers truly not drawn. Consider separating 'never drawn' set.",
+    "DrawsPage reloads full list + stats on every add/delete; fine for small N but could be optimized later.",
+    "parse_line uses first regex match for date; a 6-number-only line with no date works, but a line like '2026 5 12 23 27 34 8' would be mis-parsed as date? No — date regex requires full YYYY-MM-DD or dd.mm.yyyy — safe.",
+    "No pagination on GET /api/draws — acceptable for current MVP scale."
+  ],
+  "updated_files": ["/app/backend/tests/test_draws.py"],
+  "success_rate": {"backend": "100% (14/14 new + 35/35 regression)", "frontend": "100% on all tested flows"},
+  "test_credentials": "none required",
+  "seed_data_creation": "No new seed data left; all test-created draws cleaned up via fixtures. Original 3 draws (2026-06-01, 2026-05-28, 2026-05-25) preserved. Pool of 278256 still present.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "test_draws.py is the regression file for the draws feature. All env vars read from REACT_APP_BACKEND_URL in frontend/.env (uses literal fallback inside the test; backend tests via other files require env var export). The frontend tab-link selector 'Şans Topu' is ambiguous with the brand text — use data-testid-based nav selectors or get_by_role('link', name='Şans Topu').nth(1).",
+  "rca of the issue": "N/A — no bugs found."
+}

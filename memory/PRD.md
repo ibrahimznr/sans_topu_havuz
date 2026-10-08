@@ -14,3 +14,8 @@ FastAPI (/api/kombinasyonlar/*) + numpy in-memory index (key = 34-bit mask | bon
 - New tab "Otomatik ID Üreteci" (/api/id-generator): Min/Max/N(≤278,256), target mean type (none/arithmetic/geometric/harmonic), target value, distribution (stochastic/homogeneous). Algorithm in backend/id_generator.py: feasibility check (N smallest/largest), sampling + bisection shift + vectorized dedupe + ±1/swap fine-tune, dense case via complement. Batches saved in MongoDB id_batches; list/get/delete/Excel; summary card with realized 3 means. Tested 100%.
 ## Backlog
 - Link generated IDs to Şans Topu combos (ID → kolon), CSV export, preset templates
+
+## Iteration 3 (2026-06)
+- New "Çekilişler" tab (/api/draws): manual + bulk draw entry (MongoDB `draws`), each draw matched to the Şans Topu pool (exact ID, bonus match, 5/4/3/2-hit tier counts, 4-hit ID list, which saved ID lists contain the ID). Stats dashboard: most/least frequent, longest-unseen, bonus freq, avg sum/odd, recharts bar charts. Tested 100%.
+## Backlog
+- Fetch draw results automatically from an official source, pair/triple frequency, date range filter
