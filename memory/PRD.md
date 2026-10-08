@@ -8,3 +8,9 @@ FastAPI (/api/kombinasyonlar/*) + numpy in-memory index (key = 34-bit mask | bon
 ## Backlog
 - P1: Favorites/saved coupons, real draw results comparison, frequency stats
 - P2: Paginated filter results, CSV export
+
+## Iteration 2 (2026-06)
+- Şans Topu now generates exactly 278,256 combos: every C(34,5) five-set once (no twins), random bonus.
+- New tab "Otomatik ID Üreteci" (/api/id-generator): Min/Max/N(≤278,256), target mean type (none/arithmetic/geometric/harmonic), target value, distribution (stochastic/homogeneous). Algorithm in backend/id_generator.py: feasibility check (N smallest/largest), sampling + bisection shift + vectorized dedupe + ±1/swap fine-tune, dense case via complement. Batches saved in MongoDB id_batches; list/get/delete/Excel; summary card with realized 3 means. Tested 100%.
+## Backlog
+- Link generated IDs to Şans Topu combos (ID → kolon), CSV export, preset templates

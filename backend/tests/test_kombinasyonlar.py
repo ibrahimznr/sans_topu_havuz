@@ -3,7 +3,8 @@ import os
 import pytest
 import requests
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://ekos-sans-topu.preview.emergentagent.com').rstrip('/')
+BASE_URL = os.environ['REACT_APP_BACKEND_URL'].rstrip('/')
+TOTAL = 278256
 API = f"{BASE_URL}/api/kombinasyonlar"
 
 
@@ -21,19 +22,19 @@ def test_stats_basic(session):
     data = r.json()
     for k in ["total_combinations", "unique_five_combos", "default_target", "storage"]:
         assert k in data
-    assert data["default_target"] == 1030144
+    assert data["default_target"] == TOTAL
 
 
 # --- Generate (full default count ~1.03M) ---
 def test_generate_default(session):
-    r = session.post(f"{API}/generate", json={"num_combinations": 1030144, "seed": 42}, timeout=180)
+    r = session.post(f"{API}/generate", json={"num_combinations": TOTAL, "seed": 42}, timeout=180)
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["generated_count"] == 1030144
-    assert data["total_count"] == 1030144
+    assert data["generated_count"] == TOTAL
+    assert data["total_count"] == TOTAL
     # verify persisted via stats
     s = session.get(f"{API}/stats").json()
-    assert s["total_combinations"] == 1030144
+    assert s["total_combinations"] == TOTAL
     assert s["generated_at"] is not None
 
 
@@ -134,6 +135,6 @@ def test_zz_clear_and_regenerate(session):
     assert r.status_code == 200
     assert session.get(f"{API}/stats").json()["total_combinations"] == 0
     # regenerate so UI tests have data
-    r = session.post(f"{API}/generate", json={"num_combinations": 1030144, "seed": 1}, timeout=180)
+    r = session.post(f"{API}/generate", json={"num_combinations": TOTAL, "seed": 1}, timeout=180)
     assert r.status_code == 200
-    assert session.get(f"{API}/stats").json()["total_combinations"] == 1030144
+    assert session.get(f"{API}/stats").json()["total_combinations"] == TOTAL
