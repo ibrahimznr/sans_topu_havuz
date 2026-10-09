@@ -3,7 +3,7 @@ from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,6 +36,7 @@ MAX_UNIQUE_FIVES = 278256
 MAX_TOTAL = MAX_UNIQUE_FIVES
 CHUNK = 20000
 EXCEL_MAX_ROWS = 100000
+BULK_MAX = 50000
 
 # In-memory index: key = 34-bit mask of main numbers | (bonus << 34)
 STATE = {"keys": np.zeros(0, dtype=np.int64), "generated_at": None}
@@ -234,6 +235,60 @@ async def export_excel():
     filename = f"sans_topu_kombinasyonlari_{keys.size}.xlsx"
     return StreamingResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                              headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+
+class BulkLookupRequest(BaseModel):
+    ids: List[int] = Field(..., min_length=1, max_length=BULK_MAX)
+
+
+def bulk_lookup_items(ids: List[int]):
+    keys = STATE["keys"]
+    found, missing = [], []
+    for i in ids:
+        (found.append(item(i, keys[i - 1])) if 1 <= i <= keys.size else missing.append(i))
+    return found, missing
+
+
+@api.post("/bulk-lookup")
+async def bulk_lookup(req: BulkLookupRequest):
+    if not STATE["keys"].size:
+        raise HTTPException(400, "Önbellek boş! Önce kombinasyon oluşturun.")
+    found, missing = bulk_lookup_items(req.ids)
+    freq = [0] * 34
+    bonus = [0] * 14
+    for f in found:
+        for n in f["main_numbers"]:
+            freq[n - 1] += 1
+        bonus[f["bonus_number"] - 1] += 1
+    return {"total_requested": len(req.ids), "found_count": len(found), "not_found": missing,
+            "results": found, "main_freq": freq, "bonus_freq": bonus}
+
+
+def build_bulk_excel(found: list, missing: List[int]) -> io.BytesIO:
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet("Toplu Sorgu")
+    ws.append(["Sorgu Sırası", "ID", "Sayı 1", "Sayı 2", "Sayı 3", "Sayı 4", "Sayı 5", "Artı", "Format"])
+    for n, f in enumerate(found, 1):
+        ws.append([n, f["index"], *f["main_numbers"], f["bonus_number"], f["formatted"]])
+    if missing:
+        ms = wb.create_sheet("Bulunamayanlar")
+        ms.append(["ID"])
+        for i in missing:
+            ms.append([i])
+    out = io.BytesIO()
+    wb.save(out)
+    out.seek(0)
+    return out
+
+
+@api.post("/bulk-lookup/export-excel")
+async def bulk_lookup_excel(req: BulkLookupRequest):
+    if not STATE["keys"].size:
+        raise HTTPException(400, "Önbellek boş! Önce kombinasyon oluşturun.")
+    found, missing = bulk_lookup_items(req.ids)
+    out = await asyncio.to_thread(build_bulk_excel, found, missing)
+    return StreamingResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": f"attachment; filename=toplu_id_sorgu_{len(found)}.xlsx"})
 
 
 app.include_router(api)

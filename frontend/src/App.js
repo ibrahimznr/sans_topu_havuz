@@ -11,6 +11,7 @@ import Samples from "@/components/Samples";
 import ExportRules from "@/components/ExportRules";
 import IdGeneratorPage from "@/components/idgen/IdGeneratorPage";
 import DrawsPage from "@/components/draws/DrawsPage";
+import BulkLookupPage from "@/components/bulk/BulkLookupPage";
 
 const EMPTY = { total_combinations: 0, unique_five_combos: 0, generated_at: null };
 
@@ -72,7 +73,7 @@ function App() {
       <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} total={total} />
       <div className="flex-1 min-w-0">
       <Header total={total} onClear={clear} clearing={clearing} tab={tab} onMenu={() => setMenuOpen(true)} />
-      {tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : (
+      {tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
         <Hero stats={stats} onGenerate={generate} generating={generating} />
         <IdSearch total={total} resetKey={resetKey} />
