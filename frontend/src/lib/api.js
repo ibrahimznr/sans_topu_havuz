@@ -6,6 +6,8 @@ export const idApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_UR
 
 export const drawApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/draws` });
 
+export const backtestApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/backtest` });
+
 export const fmt = (n) => Number(n).toLocaleString("tr-TR");
 
 export const fmtMean = (n) =>
