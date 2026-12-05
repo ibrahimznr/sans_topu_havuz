@@ -1,0 +1,29 @@
+{
+  "summary": "Testing of new 'Toplu ID Sorgu' bulk-lookup feature + sidebar + draws Excel export. Backend: added 6 pytest tests in test_bulk_lookup.py covering POST /api/kombinasyonlar/bulk-lookup (empty 422, input-order results, missing ids list, 34/14 freq arrays, duplicate ids returned per occurrence, GET /combination/{id} consistency), POST /bulk-lookup/export-excel (sheets 'Toplu Sorgu' + conditional 'Bulunamayanlar', header row, data rows), and GET /api/draws/export-excel (xlsx with 'Çekilişler' + 'Sayı Frekansları' sheets). All 6 PASS. Full regression suite = 55/55 PASS. Frontend (desktop 1920 + mobile 390): tab-bulk loads BulkLookupPage; current-page-title reflects 'Toplu ID Sorgu'. bulk-single-input Add button + Enter both add IDs; duplicates skipped (same list length); bulk-paste-textarea parses '5, 12 100-105' (6 range + 2 singles) and ignores 'abc'; 'abc 999999' with 999999 appears in bulk-not-found chip. Rows render as bulk-row-{id}; bulk-remove-{id} removes; bulk-top-numbers shown; bulk-results-summary counts update live. Pagination (100/page) with bulk-page-indicator '1/2' and bulk-page-next advances to '2/2'. localStorage persists across reload. bulk-excel-button downloads 'toplu_id_sorgu_120.xlsx'. bulk-clear-button clears via confirm dialog. Sidebar collapse persists after reload (data-collapsed=true→true). All 4 tabs (tab-sans/ids/draws/bulk) update current-page-title correctly. Draws Excel export downloads 'cekilisler_37.xlsx'. Mobile: sidebar-open-mobile shows drawer (translate-x-0), sidebar-close-mobile hides it (-translate-x-full), no horizontal overflow (0px). Hydration warnings in console come from a build-time instrumentation wrapper and don't affect functionality.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_bulk_lookup.py",
+    "/app/test_reports/pytest/bulk_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py bulk_lookup_items: duplicate IDs are returned per occurrence (correct behavior for 'input-order' spec), but main_freq/bonus_freq double-count the same combo for duplicates — may surprise users. Consider deduping before freq counting or documenting.",
+    "server.py build_bulk_excel header row has no styling/freeze_panes unlike build_excel (minor UX inconsistency).",
+    "BulkLookupPage debounces 250ms before every API call on each ids change; adding IDs one-by-one triggers many POSTs. Could batch via trailing debounce only on commit, but acceptable at MVP scale.",
+    "IdQueryInput BatchImport hides the batch selector entirely when no batches exist — fine, but means users on fresh install can't tell the feature exists.",
+    "parseIds caps at MAX_IDS inside the range loop with `ids.length <= MAX_IDS` which allows one extra element over the limit (off-by-one, harmless since mergeIds re-caps)."
+  ],
+  "updated_files": ["/app/backend/tests/test_bulk_lookup.py"],
+  "success_rate": {"backend": "100% (6/6 new + 55/55 full regression)", "frontend": "100% on all tested flows"},
+  "test_credentials": "none required",
+  "seed_data_creation": "No persistent seed data created. Pool (278256) and existing user draws preserved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "test_bulk_lookup.py is the regression file for bulk-lookup + draws export. Pool regen fixture uses POST /api/kombinasyonlar/generate {num_combinations:278256}. Frontend bulk feature stores ids in localStorage key 'bulk-lookup-ids'; clear it before testing fresh. The hydration console warning on <option> is a dev-instrumentation artifact, not an app bug.",
+  "rca of the issue": "N/A — no bugs found."
+}
