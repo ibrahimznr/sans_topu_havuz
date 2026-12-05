@@ -1,4 +1,4 @@
-import { Dice5, Hash, BarChart3, ScanSearch, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { Dice5, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X } from "lucide-react";
 import { fmt } from "@/lib/api";
 
 export const TABS = [
@@ -6,6 +6,7 @@ export const TABS = [
   { id: "ids", label: "Otomatik ID Üreteci", desc: "Hedef ortalamalı ID", icon: Hash },
   { id: "draws", label: "Çekilişler", desc: "Eşleşme & istatistik", icon: BarChart3 },
   { id: "bulk", label: "Toplu ID Sorgu", desc: "Ard arda ID eşleştirme", icon: ScanSearch },
+  { id: "test", label: "Geriye Dönük Test", desc: "Yöntemi geçmişte dene", icon: FlaskConical },
 ];
 
 const NavItem = ({ t, active, collapsed, onClick }) => (
