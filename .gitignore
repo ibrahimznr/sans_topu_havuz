@@ -89,3 +89,8 @@ frontend/node_modules/.cache/default-development/0.pack
 *.env
 node_modules/
 .emergent/
+
+.env
+*.env
+node_modules/
+.emergent/
