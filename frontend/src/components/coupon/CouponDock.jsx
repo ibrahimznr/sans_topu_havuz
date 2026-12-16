@@ -1,11 +1,33 @@
 import { useState } from "react";
-import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound } from "lucide-react";
+import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Download } from "lucide-react";
 import { toast } from "sonner";
 import { errorText } from "@/lib/api";
 import { ComboBalls } from "@/components/Ball";
-import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
+import { useCoupon, columnKey, MAX_COLUMNS, EXPORT_FORMATS } from "@/context/CouponContext";
 
 const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+const ExportButtons = ({ coupon = null, disabled, onNeedAuth, testId }) => {
+  const { user, exportCoupon } = useCoupon();
+  const [busy, setBusy] = useState(null);
+  const run = async (format) => {
+    if (!user) return onNeedAuth?.();
+    setBusy(format);
+    await exportCoupon(format, coupon);
+    setBusy(null);
+  };
+  return (
+    <div data-testid={testId} className="inline-flex items-center gap-1">
+      {EXPORT_FORMATS.map((f) => (
+        <button key={f} type="button" data-testid={`${testId}-${f}`} onClick={() => run(f)} disabled={disabled || !!busy}
+          title={`${f.toUpperCase()} olarak indir`}
+          className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-700 bg-slate-900/70 text-[11px] font-semibold text-slate-300 hover:border-amber-500 hover:text-amber-300 disabled:opacity-40 disabled:pointer-events-none">
+          {busy === f ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}{f.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+};
 
 const AuthForm = ({ onDone, onCancel }) => {
   const { authenticate } = useCoupon();
@@ -91,6 +113,10 @@ const DraftTab = ({ onNeedAuth }) => {
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {draft.id ? "Güncelle" : "Kaydet"}
           </button>
         </div>
+        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span>Dışa aktar</span>
+          <ExportButtons disabled={!n} onNeedAuth={onNeedAuth} testId="coupon-export" />
+        </div>
         <div className="flex items-center justify-between text-[11px] text-slate-500">
           <span data-testid="coupon-count">{n} / {MAX_COLUMNS} kolon</span>
           <div className="flex gap-3">
@@ -132,6 +158,10 @@ const SavedTab = ({ onOpened }) => {
           <div className="mt-2 space-y-1">
             {c.columns.slice(0, 2).map((x) => <ComboBalls key={columnKey(x)} main={x.main_numbers} bonus={x.bonus_number} size="xs" />)}
             {c.columns.length > 2 && <p className="text-[11px] text-slate-500">+{c.columns.length - 2} kolon daha</p>}
+          </div>
+          <div className="mt-2.5 pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-slate-500">İndir</span>
+            <ExportButtons coupon={c} testId={`coupon-saved-export-${c.id}`} />
           </div>
         </div>
       ))}

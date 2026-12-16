@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { authApi, couponApi, errorText, TOKEN_KEY } from "@/lib/api";
+import { authApi, couponApi, errorText, downloadBlob, TOKEN_KEY } from "@/lib/api";
 
 const DRAFT_KEY = "coupon-draft";
 const EMPTY_DRAFT = { id: null, name: "", columns: [] };
@@ -8,6 +8,12 @@ export const MAX_COLUMNS = 100;
 
 // Kupon yalnızca kolonun sayılarını tutar; havuz ID'si kupona hiç girmez.
 export const toColumn = (main, bonus) => ({ main_numbers: [...main].map(Number).sort((a, b) => a - b), bonus_number: Number(bonus) });
+export const EXPORT_FORMATS = ["pdf", "png", "jpg"];
+
+const fileStem = (name) =>
+  (name || "kupon").replace(/ı/g, "i").replace(/İ/g, "I").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "kupon";
+
 export const columnKey = (c) => `${c.main_numbers.join("-")}+${c.bonus_number}`;
 
 const readDraft = () => {
@@ -124,10 +130,27 @@ export const CouponProvider = ({ children }) => {
     }
   };
 
+  // Kayıtlı taslak (coupon verilirse) ya da açık kuponun o anki hali dışa aktarılır; açık kupon için hiçbir şey kaydedilmez.
+  const exportCoupon = async (format, coupon = null) => {
+    if (!user) return false;
+    try {
+      const { data } = coupon
+        ? await couponApi.get(`/${coupon.id}/export`, { params: { format }, responseType: "blob" })
+        : await couponApi.post("/export", { name: draft.name.trim() || null, columns: draft.columns }, { params: { format }, responseType: "blob" });
+      downloadBlob(data, `${fileStem(coupon ? coupon.name : draft.name || "kupon")}.${format}`);
+      toast.success(`Kupon ${format.toUpperCase()} olarak indirildi`);
+      return true;
+    } catch (err) {
+      if (err.response?.status === 401) logout("Oturumunuz kapandı, lütfen yeniden giriş yapın.");
+      else toast.error("Kupon dışa aktarılamadı");
+      return false;
+    }
+  };
+
   const value = useMemo(() => ({
     user, authReady, authenticate, logout,
     draft, drafts, open, setOpen, saving,
-    addColumns, removeColumn, setName, newDraft, saveDraft, openDraft, deleteDraft,
+    addColumns, removeColumn, setName, newDraft, saveDraft, openDraft, deleteDraft, exportCoupon,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [user, authReady, draft, drafts, open, saving]);
 

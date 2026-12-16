@@ -1,13 +1,34 @@
 """Taslak kuponlar: yalnızca sahibine görünür. Kuponda havuz ID'si tutulmaz, yalnızca kolonların sayıları."""
+import asyncio
+import re
+import unicodedata
 import uuid
 from datetime import datetime, timezone
-from typing import Callable, List, Optional
+from typing import Callable, List, Literal, Optional
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from coupon_render import render
 
 MAX_COLUMNS = 100
 MAX_COUPONS = 200
+EXPORT_TYPES = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg"}
+ExportFormat = Literal["pdf", "png", "jpg"]
+
+
+def file_stem(name: str) -> str:
+    ascii_name = unicodedata.normalize("NFKD", name.replace("ı", "i").replace("İ", "I")).encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9]+", "_", ascii_name).strip("_")[:60] or "kupon"
+
+
+async def export_response(name: str, columns: List[dict], fmt: str) -> Response:
+    data = await asyncio.to_thread(render, name, columns, fmt)
+    stem = file_stem(name)
+    disp = f"attachment; filename={stem}.{fmt}; filename*=UTF-8''{quote(stem)}.{fmt}"
+    return Response(data, media_type=EXPORT_TYPES[fmt], headers={"Content-Disposition": disp})
 
 
 class Column(BaseModel):
@@ -67,6 +88,19 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
              "status": "taslak", "columns": [c.model_dump() for c in body.columns], "created_at": now, "updated_at": now}
         await col.insert_one(dict(d))
         return public(d)
+
+    @router.post("/export")
+    async def export_unsaved(body: CouponIn, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):
+        """Henüz kaydedilmemiş açık kuponu dışa aktarır; hiçbir şey saklanmaz."""
+        return await export_response((body.name or "").strip() or default_name(),
+                                     [c.model_dump() for c in body.columns], format)
+
+    @router.get("/{coupon_id}/export")
+    async def export_coupon(coupon_id: str, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):
+        d = await col.find_one({"id": coupon_id, "user_id": u["id"]}, {"_id": 0})
+        if not d:
+            raise HTTPException(404, "Kupon bulunamadı.")
+        return await export_response(d["name"], d["columns"], format)
 
     @router.put("/{coupon_id}")
     async def update_coupon(coupon_id: str, body: CouponIn, u: dict = Depends(current_user)):

@@ -88,3 +88,30 @@ def test_coupons_isolated_between_users(mongo):
     assert requests.put(f"{COUPONS}/{c['id']}", headers=b["h"], json={"columns": [COL]}).status_code == 404
     assert requests.delete(f"{COUPONS}/{c['id']}", headers=b["h"]).status_code == 404
     assert len(requests.get(COUPONS, headers=a["h"]).json()) == 1
+
+
+MAGIC = {"pdf": b"%PDF", "png": b"\x89PNG", "jpg": b"\xff\xd8\xff"}
+CTYPE = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg"}
+
+
+def test_export_saved_coupon(mongo):
+    a, b = new_user(mongo), new_user(mongo)
+    c = requests.post(COUPONS, headers=a["h"], json={"name": "Dışa aktarım", "columns": [COL, {"main_numbers": [1, 2, 3, 4, 5], "bonus_number": 1}]}).json()
+    for fmt in ("pdf", "png", "jpg"):
+        r = requests.get(f"{COUPONS}/{c['id']}/export", headers=a["h"], params={"format": fmt})
+        assert r.status_code == 200, r.text
+        assert r.headers["content-type"].startswith(CTYPE[fmt]) and r.content.startswith(MAGIC[fmt])
+        assert f".{fmt}" in r.headers["content-disposition"]
+    assert requests.get(f"{COUPONS}/{c['id']}/export", headers=a["h"], params={"format": "gif"}).status_code == 422
+    assert requests.get(f"{COUPONS}/{c['id']}/export", headers=b["h"], params={"format": "pdf"}).status_code == 404
+    assert requests.get(f"{COUPONS}/{c['id']}/export", params={"format": "pdf"}).status_code == 401
+
+
+def test_export_unsaved_coupon_stores_nothing(mongo):
+    u = new_user(mongo)
+    big = [{"main_numbers": [n, n + 1, n + 2, n + 3, n + 4], "bonus_number": 1 + n % 14} for n in range(1, 30)]
+    r = requests.post(f"{COUPONS}/export", headers=u["h"], params={"format": "pdf"}, json={"columns": big})
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+    assert b"/Count 2" in r.content  # 29 kolon → 2 A4 sayfası
+    assert mongo.coupons.count_documents({"user_id": u["id"]}) == 0
+    assert requests.post(f"{COUPONS}/export", headers=u["h"], params={"format": "png"}, json={"columns": [{**COL, "index": 5}]}).status_code == 422
