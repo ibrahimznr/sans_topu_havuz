@@ -5,7 +5,7 @@ import pytest
 import requests
 from openpyxl import load_workbook
 
-BASE = os.environ.get("REACT_APP_BACKEND_URL", "https://ekos-sans-topu.preview.emergentagent.com").rstrip("/")
+BASE = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8002").rstrip("/")
 KOMBO = f"{BASE}/api/kombinasyonlar"
 DRAWS = f"{BASE}/api/draws"
 
