@@ -294,6 +294,12 @@ def make_draws_router(db, state: dict, mask_of: Callable, decode: Callable) -> A
     async def list_draws():
         return [{**d.model_dump(), "match": await match(d, False)} for d in await all_draws()]
 
+    @router.get("/latest")
+    async def latest_draw():
+        """En son tarihli çekiliş (tarihsizler en sona; eşitlikte en son girilen). Hiç yoksa null."""
+        draws = await all_draws()
+        return draws[0].model_dump() if draws else None
+
     @router.get("/{draw_id}/matches")
     async def draw_matches(draw_id: str):
         doc = await col.find_one({"id": draw_id}, {"_id": 0})

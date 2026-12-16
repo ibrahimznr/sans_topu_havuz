@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { errorText } from "@/lib/api";
 import { ComboBalls } from "@/components/Ball";
 import { useCoupon, columnKey, MAX_COLUMNS, EXPORT_FORMATS } from "@/context/CouponContext";
+import ResultTab from "@/components/coupon/ResultTab";
 
 const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -204,15 +205,18 @@ const CouponDock = () => {
             </div>
           ) : (
             <>
-              <nav className="grid grid-cols-2 text-xs font-semibold border-b border-slate-800">
+              <nav className="grid grid-cols-3 text-xs font-semibold border-b border-slate-800">
                 <button data-testid="coupon-tab-draft" onClick={() => setTab("draft")} className={`py-2.5 border-b-2 ${tab === "draft" ? "border-amber-500 text-amber-300" : "border-transparent text-slate-400 hover:text-slate-200"}`}>
                   Açık Kupon ({n})
+                </button>
+                <button data-testid="coupon-tab-result" onClick={() => setTab("result")} className={`py-2.5 border-b-2 ${tab === "result" ? "border-amber-500 text-amber-300" : "border-transparent text-slate-400 hover:text-slate-200"}`}>
+                  Sonuç
                 </button>
                 <button data-testid="coupon-tab-saved" onClick={showSaved} className={`py-2.5 border-b-2 ${tab === "saved" ? "border-amber-500 text-amber-300" : "border-transparent text-slate-400 hover:text-slate-200"}`}>
                   Taslaklarım{user ? ` (${drafts.length})` : ""}
                 </button>
               </nav>
-              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} />}
+              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : tab === "result" ? <ResultTab /> : <DraftTab onNeedAuth={() => setAuthFor("save")} />}
             </>
           )}
         </section>

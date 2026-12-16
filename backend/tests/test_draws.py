@@ -159,3 +159,14 @@ def test_stats_summary(client):
     assert len(s["least_frequent"]) == 5
     assert s["pool_exact_hits"] >= 3  # the 3 seed draws exist in the pool of 278256
     assert s["avg_sum"] is not None
+
+
+def test_latest_draw_is_newest_by_date(cleanup_ids):
+    """Son çekiliş: en büyük tarihli kayıt (kupon kutusundaki Sonuç sekmesi bunu kullanır)."""
+    a = requests.post(API, json={"draw_date": "2099-01-01", "main_numbers": [1, 2, 3, 4, 5], "bonus_number": 1}, timeout=10).json()
+    b = requests.post(API, json={"draw_date": "2099-01-08", "main_numbers": [6, 12, 18, 26, 31], "bonus_number": 8}, timeout=10).json()
+    cleanup_ids.extend([a["id"], b["id"]])
+    r = requests.get(f"{API}/latest", timeout=10)
+    assert r.status_code == 200
+    d = r.json()
+    assert d["id"] == b["id"] and d["main_numbers"] == [6, 12, 18, 26, 31] and d["bonus_number"] == 8
