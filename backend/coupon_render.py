@@ -52,10 +52,16 @@ def _center_text(draw, cx, cy, text, fnt, fill):
     draw.text((cx, cy), text, font=fnt, fill=fill, anchor="mm")
 
 
-def _ball(draw, cx, cy, n, color):
-    r = BALL // 2
-    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=color)
-    _center_text(draw, cx, cy + 1, str(n), font("bold", 22), WHITE)
+def _ball(draw, cx, cy, n, color, size=BALL, outline=False):
+    """Dolu top; outline=True ise içi boş halka (sonuçta isabet etmeyen sayı)."""
+    r = size // 2
+    fnt = font("bold", 22 if size >= BALL else 20)
+    if outline:
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=WHITE, outline=color, width=3)
+        _center_text(draw, cx, cy + 1, str(n), fnt, color)
+    else:
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=color)
+        _center_text(draw, cx, cy + 1, str(n), fnt, WHITE)
 
 
 def _header(draw, name: str, total: int, page: Optional[str]):
@@ -131,4 +137,128 @@ def render(name: str, columns: List[dict], fmt: str) -> bytes:
             img.save(out, "PNG", optimize=True)
         else:
             img.save(out, "JPEG", quality=92, optimize=True)
+    return out.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Sonuç (son çekilişe göre isabetler)
+# ---------------------------------------------------------------------------
+WINNING = ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1"]
+GREEN = (22, 163, 74)
+GREEN_SOFT = (240, 253, 244)
+RING = (148, 163, 184)
+RING_RED = (248, 113, 113)
+R_HEADER_H = 470
+R_ROW_H = 58
+R_BALL = 44
+R_ROWS_PER_PAGE = (A4_H - R_HEADER_H - FOOTER_H) // R_ROW_H
+
+
+def evaluate(col: dict, draw_doc: dict) -> dict:
+    drawn = set(draw_doc["main_numbers"])
+    hits = sum(1 for n in col["main_numbers"] if n in drawn)
+    bonus_hit = col["bonus_number"] == draw_doc["bonus_number"]
+    key = f"{hits}+{1 if bonus_hit else 0}"
+    return {"hits": hits, "bonus_hit": bonus_hit, "key": key, "winning": key in WINNING}
+
+
+def _fmt_day(d: Optional[str]) -> str:
+    return ".".join(reversed(d.split("-"))) if d else "Tarihsiz"
+
+
+def _result_header(draw, name, columns, draw_doc, results, page):
+    draw.rectangle((0, 0, W, 14), fill=AMBER)
+    draw.text((MARGIN, 64), "Şans Topu Kupon Sonucu", font=font("bold", 46), fill=INK)
+    title = name if len(name) <= 60 else name[:57] + "…"
+    draw.text((MARGIN, 136), title, font=font("bold", 30), fill=INK)
+    meta = f"{len(columns)} kolon  ·  Dışa aktarma: {datetime.now().strftime('%d.%m.%Y %H:%M')}"
+    if page:
+        meta += f"  ·  Sayfa {page}"
+    draw.text((MARGIN, 182), meta, font=font("regular", 22), fill=MUTED)
+
+    # Son çekiliş kartı
+    top, bottom = 230, 330
+    draw.rounded_rectangle((MARGIN, top, W - MARGIN, bottom), radius=18, fill=ZEBRA, outline=LINE, width=2)
+    draw.text((MARGIN + 30, top + 30), "SON ÇEKİLİŞ", font=font("bold", 20), fill=AMBER_INK)
+    draw.text((MARGIN + 30, top + 58), _fmt_day(draw_doc.get("draw_date")), font=font("regular", 22), fill=MUTED)
+    x, cy = MARGIN + 330, (top + bottom) // 2
+    for n in draw_doc["main_numbers"]:
+        _ball(draw, x, cy, n, BLUE)
+        x += BALL + 16
+    _center_text(draw, x - 6, cy, "+", font("bold", 30), MUTED)
+    _ball(draw, x + 40, cy, draw_doc["bonus_number"], RED)
+
+    # Özet
+    winners = [r for r in results if r["winning"]]
+    if winners:
+        best = sorted((r["key"] for r in winners), key=WINNING.index)[0]
+        text, color = f"{len(winners)} kolon ikramiye kategorisinde  ·  en iyi {best}", GREEN
+    else:
+        text, color = "Bu kuponda ikramiye kategorisine giren kolon yok.", MUTED
+    draw.text((MARGIN, 360), text, font=font("bold", 24), fill=color)
+
+    y = R_HEADER_H - 40
+    draw.text((MARGIN + 8, y), "#", font=font("bold", 20), fill=MUTED)
+    draw.text((MARGIN + 80, y), "NUMARALARIN", font=font("bold", 20), fill=MUTED)
+    draw.text((W - MARGIN - 150, y), "SONUÇ", font=font("bold", 20), fill=MUTED)
+    draw.line((MARGIN, R_HEADER_H - 8, W - MARGIN, R_HEADER_H - 8), fill=LINE, width=2)
+
+
+def _result_rows(draw, columns, results, draw_doc, start_no, top):
+    drawn = set(draw_doc["main_numbers"])
+    for i, (c, r) in enumerate(zip(columns, results)):
+        y0 = top + i * R_ROW_H
+        cy = y0 + R_ROW_H // 2
+        if r["winning"]:
+            draw.rectangle((MARGIN, y0, W - MARGIN, y0 + R_ROW_H), fill=GREEN_SOFT)
+        draw.text((MARGIN + 8, cy), str(start_no + i), font=font("regular", 22), fill=MUTED, anchor="lm")
+        x = MARGIN + 80 + R_BALL // 2
+        for n in c["main_numbers"]:
+            hit = n in drawn
+            _ball(draw, x, cy, n, BLUE if hit else RING, R_BALL, outline=not hit)
+            x += R_BALL + 14
+        x += 20
+        _ball(draw, x, cy, c["bonus_number"], RED if r["bonus_hit"] else RING_RED, R_BALL, outline=not r["bonus_hit"])
+        bx = W - MARGIN - 150
+        if r["winning"]:
+            draw.rounded_rectangle((bx, cy - 18, bx + 76, cy + 18), radius=8, fill=GREEN)
+            _center_text(draw, bx + 38, cy, r["key"], font("bold", 22), WHITE)
+        else:
+            draw.text((bx + 10, cy), r["key"], font=font("regular", 22), fill=MUTED, anchor="lm")
+        draw.line((MARGIN, y0 + R_ROW_H, W - MARGIN, y0 + R_ROW_H), fill=LINE, width=1)
+
+
+def _result_footer(draw, height):
+    y = height - FOOTER_H + 30
+    draw.line((MARGIN, y - 16, W - MARGIN, y - 16), fill=LINE, width=2)
+    draw.text((MARGIN, y), "Dolu toplar son çekilişte çıkan sayılardır; halka olanlar isabet etmemiştir.",
+              font=font("regular", 20), fill=MUTED)
+    draw.text((MARGIN, y + 30), "Yeşil: ikramiye kategorisi (5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1). Taslaktır; resmî sonuç değildir.",
+              font=font("regular", 20), fill=MUTED)
+
+
+def render_result_page(name, columns, results, draw_doc, start_no=1, page=None, fixed_height=None, all_results=None):
+    height = fixed_height or R_HEADER_H + len(columns) * R_ROW_H + FOOTER_H + 20
+    img = Image.new("RGB", (W, height), WHITE)
+    draw = ImageDraw.Draw(img)
+    _result_header(draw, name, all_results["columns"], draw_doc, all_results["results"], page)
+    _result_rows(draw, columns, results, draw_doc, start_no, R_HEADER_H)
+    _result_footer(draw, height)
+    return img
+
+
+def render_result(name: str, columns: List[dict], draw_doc: dict, fmt: str) -> bytes:
+    results = [evaluate(c, draw_doc) for c in columns]
+    everything = {"columns": columns, "results": results}
+    out = io.BytesIO()
+    if fmt == "pdf":
+        n = R_ROWS_PER_PAGE
+        idx = [(i, min(i + n, len(columns))) for i in range(0, len(columns), n)] or [(0, 0)]
+        pages = [render_result_page(name, columns[a:b], results[a:b], draw_doc, a + 1,
+                                    f"{k + 1}/{len(idx)}" if len(idx) > 1 else None, A4_H, everything)
+                 for k, (a, b) in enumerate(idx)]
+        pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name)
+    else:
+        img = render_result_page(name, columns, results, draw_doc, all_results=everything)
+        img.save(out, "PNG" if fmt == "png" else "JPEG", **({"optimize": True} if fmt == "png" else {"quality": 92, "optimize": True}))
     return out.getvalue()

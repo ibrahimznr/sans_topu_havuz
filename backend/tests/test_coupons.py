@@ -123,3 +123,25 @@ def test_coupon_column_limit(mongo):
     assert requests.post(COUPONS, headers=u["h"], json={"columns": cols[:20]}).status_code == 200
     assert requests.post(COUPONS, headers=u["h"], json={"columns": cols}).status_code == 422
     assert requests.post(f"{COUPONS}/export", headers=u["h"], params={"format": "pdf"}, json={"columns": cols}).status_code == 422
+
+
+def test_result_export(mongo):
+    """Sonuç sekmesi dışa aktarımı: verilen çekilişe (draw_id) göre, üç biçimde; hiçbir şey saklanmaz."""
+    u = new_user(mongo)
+    d = requests.post(f"{BASE}/api/draws", json={"draw_date": "2099-02-02", "main_numbers": [5, 12, 23, 27, 34], "bonus_number": 8}).json()
+    try:
+        body = {"name": "Sonuç testi", "columns": [COL, {"main_numbers": [1, 2, 3, 4, 5], "bonus_number": 1}], "draw_id": d["id"]}
+        for fmt in ("pdf", "png", "jpg"):
+            r = requests.post(f"{COUPONS}/result-export", headers=u["h"], params={"format": fmt}, json=body)
+            assert r.status_code == 200, r.text
+            assert r.headers["content-type"].startswith(CTYPE[fmt]) and r.content.startswith(MAGIC[fmt])
+            assert "_sonuc." in r.headers["content-disposition"]
+        # draw_id verilmezse en son tarihli çekiliş (2099) kullanılır
+        latest = requests.post(f"{COUPONS}/result-export", headers=u["h"], params={"format": "png"}, json={"columns": [COL]})
+        assert latest.status_code == 200
+        assert requests.post(f"{COUPONS}/result-export", params={"format": "pdf"}, json=body).status_code == 401
+        assert requests.post(f"{COUPONS}/result-export", headers=u["h"], params={"format": "pdf"},
+                             json={**body, "columns": [{**COL, "index": 3}]}).status_code == 422
+        assert mongo.coupons.count_documents({"user_id": u["id"]}) == 0
+    finally:
+        requests.delete(f"{BASE}/api/draws/{d['id']}")

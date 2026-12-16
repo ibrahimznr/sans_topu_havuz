@@ -131,14 +131,20 @@ export const CouponProvider = ({ children }) => {
   };
 
   // Kayıtlı taslak (coupon verilirse) ya da açık kuponun o anki hali dışa aktarılır; açık kupon için hiçbir şey kaydedilmez.
-  const exportCoupon = async (format, coupon = null) => {
+  // resultDrawId verilirse açık kuponun o çekilişe göre sonucu (isabetler renkli) dışa aktarılır.
+  const exportCoupon = async (format, coupon = null, resultDrawId = null) => {
     if (!user) return false;
     try {
+      const body = { name: draft.name.trim() || null, columns: draft.columns };
+      const opts = { params: { format }, responseType: "blob" };
       const { data } = coupon
-        ? await couponApi.get(`/${coupon.id}/export`, { params: { format }, responseType: "blob" })
-        : await couponApi.post("/export", { name: draft.name.trim() || null, columns: draft.columns }, { params: { format }, responseType: "blob" });
-      downloadBlob(data, `${fileStem(coupon ? coupon.name : draft.name || "kupon")}.${format}`);
-      toast.success(`Kupon ${format.toUpperCase()} olarak indirildi`);
+        ? await couponApi.get(`/${coupon.id}/export`, opts)
+        : resultDrawId
+          ? await couponApi.post("/result-export", { ...body, draw_id: resultDrawId }, opts)
+          : await couponApi.post("/export", body, opts);
+      const stem = fileStem(coupon ? coupon.name : draft.name || "kupon") + (resultDrawId ? "_sonuc" : "");
+      downloadBlob(data, `${stem}.${format}`);
+      toast.success(`${resultDrawId ? "Sonuç" : "Kupon"} ${format.toUpperCase()} olarak indirildi`);
       return true;
     } catch (err) {
       if (err.response?.status === 401) logout("Oturumunuz kapandı, lütfen yeniden giriş yapın.");

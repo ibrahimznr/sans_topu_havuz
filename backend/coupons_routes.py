@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from coupon_render import render
+from coupon_render import render, render_result
 
 MAX_COLUMNS = 20
 MAX_COUPONS = 200
@@ -24,9 +24,13 @@ def file_stem(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", ascii_name).strip("_")[:60] or "kupon"
 
 
-async def export_response(name: str, columns: List[dict], fmt: str) -> Response:
-    data = await asyncio.to_thread(render, name, columns, fmt)
-    stem = file_stem(name)
+async def export_response(name: str, columns: List[dict], fmt: str, draw_doc: Optional[dict] = None) -> Response:
+    if draw_doc:
+        data = await asyncio.to_thread(render_result, name, columns, draw_doc, fmt)
+        stem = file_stem(name) + "_sonuc"
+    else:
+        data = await asyncio.to_thread(render, name, columns, fmt)
+        stem = file_stem(name)
     disp = f"attachment; filename={stem}.{fmt}; filename*=UTF-8''{quote(stem)}.{fmt}"
     return Response(data, media_type=EXPORT_TYPES[fmt], headers={"Content-Disposition": disp})
 
@@ -64,6 +68,11 @@ class CouponIn(BaseModel):
         return out
 
 
+class ResultExportIn(CouponIn):
+    # Ekranda görülen çekilişle aynı sonucu üretmek için; verilmezse en son çekiliş kullanılır.
+    draw_id: Optional[str] = Field(default=None, max_length=64)
+
+
 def make_coupons_router(db, current_user: Callable) -> APIRouter:
     col = db.coupons
     router = APIRouter(prefix="/api/coupons")
@@ -94,6 +103,18 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
         """Henüz kaydedilmemiş açık kuponu dışa aktarır; hiçbir şey saklanmaz."""
         return await export_response((body.name or "").strip() or default_name(),
                                      [c.model_dump() for c in body.columns], format)
+
+    @router.post("/result-export")
+    async def export_result(body: ResultExportIn, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):
+        """Açık kuponun son çekilişe göre sonucunu (isabetler renkli) dışa aktarır; hiçbir şey saklanmaz."""
+        proj = {"_id": 0, "draw_date": 1, "main_numbers": 1, "bonus_number": 1}
+        draw_doc = await db.draws.find_one({"id": body.draw_id}, proj) if body.draw_id else None
+        if not draw_doc:
+            draw_doc = await db.draws.find_one({}, proj, sort=[("draw_date", -1), ("created_at", -1)])
+        if not draw_doc:
+            raise HTTPException(400, "Henüz çekiliş girilmedi.")
+        return await export_response((body.name or "").strip() or default_name(),
+                                     [c.model_dump() for c in body.columns], format, draw_doc)
 
     @router.get("/{coupon_id}/export")
     async def export_coupon(coupon_id: str, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):

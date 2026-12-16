@@ -1,34 +1,13 @@
 import { useState } from "react";
-import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Download } from "lucide-react";
+import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { errorText } from "@/lib/api";
 import { ComboBalls } from "@/components/Ball";
-import { useCoupon, columnKey, MAX_COLUMNS, EXPORT_FORMATS } from "@/context/CouponContext";
+import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
 import ResultTab from "@/components/coupon/ResultTab";
+import ExportButtons from "@/components/coupon/ExportButtons";
 
 const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-
-const ExportButtons = ({ coupon = null, disabled, onNeedAuth, testId }) => {
-  const { user, exportCoupon } = useCoupon();
-  const [busy, setBusy] = useState(null);
-  const run = async (format) => {
-    if (!user) return onNeedAuth?.();
-    setBusy(format);
-    await exportCoupon(format, coupon);
-    setBusy(null);
-  };
-  return (
-    <div data-testid={testId} className="inline-flex items-center gap-1">
-      {EXPORT_FORMATS.map((f) => (
-        <button key={f} type="button" data-testid={`${testId}-${f}`} onClick={() => run(f)} disabled={disabled || !!busy}
-          title={`${f.toUpperCase()} olarak indir`}
-          className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-700 bg-slate-900/70 text-[11px] font-semibold text-slate-300 hover:border-amber-500 hover:text-amber-300 disabled:opacity-40 disabled:pointer-events-none">
-          {busy === f ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}{f.toUpperCase()}
-        </button>
-      ))}
-    </div>
-  );
-};
 
 const AuthForm = ({ onDone, onCancel }) => {
   const { authenticate } = useCoupon();
@@ -201,7 +180,7 @@ const CouponDock = () => {
 
           {authFor ? (
             <div className="flex-1 overflow-y-auto p-4">
-              <AuthForm onCancel={() => setAuthFor(null)} onDone={() => { if (authFor === "saved") setTab("saved"); setAuthFor(null); }} />
+              <AuthForm onCancel={() => setAuthFor(null)} onDone={() => { if (authFor === "saved") setTab("saved"); else if (authFor === "result") setTab("result"); setAuthFor(null); }} />
             </div>
           ) : (
             <>
@@ -216,7 +195,7 @@ const CouponDock = () => {
                   Taslaklarım{user ? ` (${drafts.length})` : ""}
                 </button>
               </nav>
-              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : tab === "result" ? <ResultTab /> : <DraftTab onNeedAuth={() => setAuthFor("save")} />}
+              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} />}
             </>
           )}
         </section>

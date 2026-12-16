@@ -3,6 +3,7 @@ import { Loader2, RefreshCw, Trophy } from "lucide-react";
 import { drawApi } from "@/lib/api";
 import { Ball } from "@/components/Ball";
 import { useCoupon, columnKey } from "@/context/CouponContext";
+import ExportButtons from "@/components/coupon/ExportButtons";
 
 // Şans Topu ikramiye kategorileri (ana sayı isabeti + artı top isabeti)
 const WINNING = ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1"];
@@ -23,7 +24,7 @@ const Num = ({ n, hit, bonus }) => (hit ? <Ball n={n} bonus={bonus} size="xs" />
   <span className={`w-6 h-6 rounded-full inline-flex items-center justify-center font-mono font-bold text-[10px] tabular-nums shrink-0 border ${bonus ? "border-rose-500/70 text-rose-200/80" : "border-slate-600 text-slate-400"}`}>{n}</span>
 ));
 
-const ResultTab = () => {
+const ResultTab = ({ onNeedAuth }) => {
   const { draft } = useCoupon();
   const [draw, setDraw] = useState(undefined); // undefined: yükleniyor, null: çekiliş yok
   const [error, setError] = useState(false);
@@ -101,6 +102,10 @@ const ResultTab = () => {
                 </div>
               ))}
             </div>
+          </div>
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-[11px] text-slate-500">
+            <span>Sonucu dışa aktar</span>
+            <ExportButtons resultDrawId={draw.id} onNeedAuth={onNeedAuth} testId="coupon-result-export" />
           </div>
           <p className="text-[10px] text-slate-500 leading-relaxed px-1">Dolu toplar son çekilişte çıkan sayılardır. Sağdaki değer ana sayı + artı top isabetidir; yeşil olanlar ikramiye kategorisidir (5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1).</p>
         </>
