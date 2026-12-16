@@ -9,6 +9,7 @@ numpy==2.4.6
 openpyxl==3.1.5
 pydantic==2.13.5
 python-dotenv==1.2.4
+python-multipart==0.0.32
 # testler
 pytest==9.1.1
 requests==2.34.2
