@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from coupon_render import render
 
-MAX_COLUMNS = 100
+MAX_COLUMNS = 20
 MAX_COUPONS = 200
 EXPORT_TYPES = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg"}
 ExportFormat = Literal["pdf", "png", "jpg"]

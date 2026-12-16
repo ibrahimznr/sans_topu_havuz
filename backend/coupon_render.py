@@ -12,7 +12,7 @@ A4_H = 1754                 # A4 yüksekliği, 150 dpi
 MARGIN = 80
 HEADER_H = 300
 FOOTER_H = 110
-ROW_H = 74
+ROW_H = 66                 # 20 kolon (kupon sınırı) tek A4 sayfasına sığar
 BALL = 52
 ROWS_PER_PDF_PAGE = (A4_H - HEADER_H - FOOTER_H) // ROW_H
 

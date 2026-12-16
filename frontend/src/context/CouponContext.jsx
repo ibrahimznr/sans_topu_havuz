@@ -4,7 +4,7 @@ import { authApi, couponApi, errorText, downloadBlob, TOKEN_KEY } from "@/lib/ap
 
 const DRAFT_KEY = "coupon-draft";
 const EMPTY_DRAFT = { id: null, name: "", columns: [] };
-export const MAX_COLUMNS = 100;
+export const MAX_COLUMNS = 20;
 
 // Kupon yalnızca kolonun sayılarını tutar; havuz ID'si kupona hiç girmez.
 export const toColumn = (main, bonus) => ({ main_numbers: [...main].map(Number).sort((a, b) => a - b), bonus_number: Number(bonus) });

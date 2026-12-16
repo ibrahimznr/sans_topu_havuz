@@ -109,9 +109,17 @@ def test_export_saved_coupon(mongo):
 
 def test_export_unsaved_coupon_stores_nothing(mongo):
     u = new_user(mongo)
-    big = [{"main_numbers": [n, n + 1, n + 2, n + 3, n + 4], "bonus_number": 1 + n % 14} for n in range(1, 30)]
-    r = requests.post(f"{COUPONS}/export", headers=u["h"], params={"format": "pdf"}, json={"columns": big})
+    full = [{"main_numbers": [n, n + 1, n + 2, n + 3, n + 4], "bonus_number": 1 + n % 14} for n in range(1, 21)]
+    r = requests.post(f"{COUPONS}/export", headers=u["h"], params={"format": "pdf"}, json={"columns": full})
     assert r.status_code == 200 and r.content.startswith(b"%PDF")
-    assert b"/Count 2" in r.content  # 29 kolon → 2 A4 sayfası
+    assert b"/Count 1" in r.content  # 20 kolon (üst sınır) tek A4 sayfası
     assert mongo.coupons.count_documents({"user_id": u["id"]}) == 0
     assert requests.post(f"{COUPONS}/export", headers=u["h"], params={"format": "png"}, json={"columns": [{**COL, "index": 5}]}).status_code == 422
+
+
+def test_coupon_column_limit(mongo):
+    u = new_user(mongo)
+    cols = [{"main_numbers": [n, n + 1, n + 2, n + 3, n + 4], "bonus_number": 1 + n % 14} for n in range(1, 22)]
+    assert requests.post(COUPONS, headers=u["h"], json={"columns": cols[:20]}).status_code == 200
+    assert requests.post(COUPONS, headers=u["h"], json={"columns": cols}).status_code == 422
+    assert requests.post(f"{COUPONS}/export", headers=u["h"], params={"format": "pdf"}, json={"columns": cols}).status_code == 422
