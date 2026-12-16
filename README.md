@@ -13,7 +13,7 @@ Backend (http://localhost:8002):
 cd backend
 py -3.11 -m venv venv                      # ilk kez
 .\venv\Scripts\python.exe -m pip install -r requirements-local.txt
-Copy-Item .env.example .env                # ilk kez
+Copy-Item .env.example .env                # ilk kez; ardından SECRET_KEY'i doldurun (aşağıda)
 .\venv\Scripts\python.exe -m uvicorn server:app --reload --host 127.0.0.1 --port 8002
 ```
 
@@ -24,6 +24,17 @@ Copy-Item .env.example .env                # ilk kez
 yarn install
 yarn start
 ```
+
+`SECRET_KEY` (kupon hesapları için JWT imza anahtarı, en az 32 karakter; yoksa backend başlamaz). Üretmek için:
+```powershell
+.\venv\Scripts\python.exe -c "import secrets;print(secrets.token_urlsafe(48))"
+```
+Değiştirmek tüm oturumları kapatır.
+
+## Hesaplar ve taslak kuponlar
+- Uygulama giriş istemez; yalnızca kupon kaydetmek hesap ister (e-posta + şifre, `/api/auth`). Kayıt/giriş sağ alttaki kupon kutusundan yapılır.
+- Toplu ID Sorgu'da kolonlar seçilip **Kupona Ekle** ile açık kupona eklenir. Kupon kutusu her sekmede sağ altta durur.
+- Taslak kuponlar (`/api/coupons`, Mongo `coupons`) yalnızca sahibine görünür ve **yalnızca kolonların sayılarını** tutar; havuz ID'si kupona yazılmaz (ek alan gönderilirse 422).
 
 Notlar
 - `backend/requirements.txt` Emergent imajının tam listesidir (`emergentintegrations`, Emergent sunucusundan `litellm` vb.);

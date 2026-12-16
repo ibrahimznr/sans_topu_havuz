@@ -15,6 +15,8 @@ from itertools import combinations
 from id_routes import make_router
 from draws_routes import make_draws_router
 from backtest_routes import make_backtest_router
+from auth_routes import make_auth, secret_key
+from coupons_routes import make_coupons_router
 import random
 import asyncio
 import io
@@ -108,6 +110,9 @@ async def persist(keys: np.ndarray, generated_at: str):
 
 @app.on_event("startup")
 async def load_from_db():
+    secret_key()  # SECRET_KEY yoksa açık bir hatayla dur
+    await db.users.create_index("email", unique=True)
+    await db.coupons.create_index([("user_id", 1), ("updated_at", -1)])
     meta = await db.kombinasyon_meta.find_one({"_id": "meta"})
     if not meta:
         return
@@ -296,6 +301,9 @@ app.include_router(api)
 app.include_router(make_router(db))
 app.include_router(make_draws_router(db, STATE, mask_of, decode))
 app.include_router(make_backtest_router(db))
+auth_router, current_user = make_auth(db)
+app.include_router(auth_router)
+app.include_router(make_coupons_router(db, current_user))
 
 app.add_middleware(
     CORSMiddleware,

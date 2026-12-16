@@ -88,3 +88,10 @@ input[type=date].field { color-scheme: dark; }
 .side-item { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .7rem .8rem; border-radius: 12px; color: #94a3b8; border: 1px solid transparent; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
 .side-item:hover { background: rgba(30, 41, 59, .6); color: #e2e8f0; }
 .side-item.is-on { background: rgba(245, 158, 11, .12); color: #fcd34d; border-color: rgba(245, 158, 11, .35); }
+
+/* Kupon kutusu (sohbet balonu görünümü) */
+.coupon-bubble { border-radius: 1rem; padding: 0.6rem 0.75rem; border: 1px solid #1e293b; }
+.coupon-bubble-in { background: rgba(30, 41, 59, 0.55); border-bottom-left-radius: 0.3rem; max-width: 92%; }
+.coupon-bubble-out { background: rgba(245, 158, 11, 0.07); border-color: rgba(245, 158, 11, 0.22); border-bottom-right-radius: 0.3rem; margin-left: auto; }
+.coupon-dock { animation: coupon-pop 0.18s ease-out; transform-origin: bottom right; }
+@keyframes coupon-pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }

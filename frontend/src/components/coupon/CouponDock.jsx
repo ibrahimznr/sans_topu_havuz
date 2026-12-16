@@ -1,0 +1,202 @@
+import { useState } from "react";
+import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound } from "lucide-react";
+import { toast } from "sonner";
+import { errorText } from "@/lib/api";
+import { ComboBalls } from "@/components/Ball";
+import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
+
+const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+const AuthForm = ({ onDone, onCancel }) => {
+  const { authenticate } = useCoupon();
+  const [mode, setMode] = useState("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await authenticate(mode, mode === "register" ? { email, password, name: name || null } : { email, password });
+      setPassword("");
+      onDone?.();
+    } catch (err) {
+      toast.error(errorText(err, mode === "register" ? "Hesap oluşturulamadı" : "Giriş yapılamadı"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form data-testid="coupon-auth-form" onSubmit={submit} className="space-y-3">
+      <div className="coupon-bubble coupon-bubble-in text-sm text-slate-300">
+        Taslak kuponlarınızı hesabınıza kaydetmek için {mode === "register" ? "hesap oluşturun" : "giriş yapın"}.
+      </div>
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-900/70 border border-slate-800 text-xs font-semibold">
+        {[["login", "Giriş Yap"], ["register", "Kayıt Ol"]].map(([m, t]) => (
+          <button key={m} type="button" data-testid={`coupon-auth-mode-${m}`} onClick={() => setMode(m)}
+            className={`py-1.5 rounded-md transition-colors ${mode === m ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-slate-200"}`}>{t}</button>
+        ))}
+      </div>
+      {mode === "register" && (
+        <input data-testid="coupon-auth-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ad (isteğe bağlı)" maxLength={80} className="field w-full" autoComplete="name" />
+      )}
+      <input data-testid="coupon-auth-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-posta" className="field w-full" autoComplete="email" />
+      <input data-testid="coupon-auth-password" type="password" required minLength={mode === "register" ? 8 : 1} value={password} onChange={(e) => setPassword(e.target.value)}
+        placeholder={mode === "register" ? "Şifre (en az 8 karakter)" : "Şifre"} className="field w-full" autoComplete={mode === "register" ? "new-password" : "current-password"} />
+      <div className="flex gap-2">
+        {onCancel && <button type="button" onClick={onCancel} className="btn btn-ghost flex-1 justify-center">Vazgeç</button>}
+        <button data-testid="coupon-auth-submit" type="submit" disabled={busy} className="btn btn-primary flex-1 justify-center">
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />} {mode === "register" ? "Kayıt Ol" : "Giriş Yap"}
+        </button>
+      </div>
+    </form>
+  );
+};
+
+const DraftTab = ({ onNeedAuth }) => {
+  const { user, draft, removeColumn, setName, newDraft, saveDraft, saving } = useCoupon();
+  const n = draft.columns.length;
+
+  const save = () => (user ? saveDraft() : onNeedAuth());
+  const clear = () => (n === 0 || window.confirm("Kupondaki tüm kolonlar çıkarılsın mı?")) && newDraft();
+
+  return (
+    <>
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2.5" data-testid="coupon-columns">
+        {draft.id && (
+          <p className="text-[11px] text-center text-slate-500">Kayıtlı taslak düzenleniyor · <span className="text-slate-300">{draft.name}</span></p>
+        )}
+        {n === 0 ? (
+          <div className="coupon-bubble coupon-bubble-in text-sm text-slate-300 leading-relaxed" data-testid="coupon-empty">
+            Kuponunuz boş. <b className="text-slate-100">Toplu ID Sorgu</b> sekmesinde kolonları seçip <b className="text-amber-300">Kupona Ekle</b>'ye basın.
+          </div>
+        ) : draft.columns.map((c, i) => (
+          <div key={columnKey(c)} data-testid={`coupon-column-${i}`} className="coupon-bubble coupon-bubble-out flex items-center gap-2">
+            <span className="font-mono text-[11px] text-slate-500 w-5 shrink-0 text-right">{i + 1}</span>
+            <div className="flex-1 min-w-0"><ComboBalls main={c.main_numbers} bonus={c.bonus_number} size="xs" /></div>
+            <button onClick={() => removeColumn(columnKey(c))} className="p-1 rounded text-slate-500 hover:text-rose-400 shrink-0" aria-label="Kolonu çıkar" data-testid={`coupon-remove-${i}`}>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-slate-800 p-3 space-y-2 bg-slate-950/60">
+        <div className="flex gap-2">
+          <input data-testid="coupon-name-input" value={draft.name} onChange={(e) => setName(e.target.value)} maxLength={80}
+            placeholder="Kupon adı (isteğe bağlı)" className="field flex-1 min-w-0 text-sm" />
+          <button data-testid="coupon-save-button" onClick={save} disabled={!n || saving} className="btn btn-primary shrink-0" title={user ? "" : "Kaydetmek için giriş yapın"}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {draft.id ? "Güncelle" : "Kaydet"}
+          </button>
+        </div>
+        <div className="flex items-center justify-between text-[11px] text-slate-500">
+          <span data-testid="coupon-count">{n} / {MAX_COLUMNS} kolon</span>
+          <div className="flex gap-3">
+            <button data-testid="coupon-new-button" onClick={() => (n === 0 || !draft.id || window.confirm("Yeni boş kupon açılsın mı? Kaydedilmemiş değişiklikler kaybolur.")) && newDraft()}
+              className="inline-flex items-center gap-1 hover:text-slate-200"><FilePlus2 className="h-3.5 w-3.5" /> Yeni</button>
+            <button data-testid="coupon-clear-button" onClick={clear} disabled={!n} className="inline-flex items-center gap-1 hover:text-rose-300 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /> Temizle</button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};
+
+const SavedTab = ({ onOpened }) => {
+  const { drafts, draft, openDraft, deleteDraft } = useCoupon();
+  if (!drafts.length) return <div className="flex-1 p-4"><div className="coupon-bubble coupon-bubble-in text-sm text-slate-300">Henüz kayıtlı taslak kuponunuz yok.</div></div>;
+
+  const open = (c) => {
+    if (draft.columns.length && draft.id !== c.id && !window.confirm(`"${c.name}" açılsın mı? Açık kupondaki kaydedilmemiş değişiklikler kaybolur.`)) return;
+    openDraft(c);
+    onOpened();
+  };
+  const remove = (c) => window.confirm(`"${c.name}" taslağı silinsin mi?`) && deleteDraft(c);
+
+  return (
+    <div className="flex-1 overflow-y-auto p-3 space-y-2" data-testid="coupon-saved-list">
+      {drafts.map((c) => (
+        <div key={c.id} data-testid={`coupon-saved-${c.id}`} className={`rounded-xl border p-3 ${draft.id === c.id ? "border-amber-500/60 bg-amber-500/5" : "border-slate-800 bg-slate-900/60"}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-100 truncate">{c.name}</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">{c.columns.length} kolon · Taslak · {fmtDate(c.updated_at)}</p>
+            </div>
+            <div className="flex gap-1 shrink-0">
+              <button onClick={() => open(c)} className="p-1.5 rounded-md text-slate-400 hover:text-amber-300 hover:bg-slate-800" aria-label="Taslağı aç" title="Aç ve düzenle"><FolderOpen className="h-4 w-4" /></button>
+              <button onClick={() => remove(c)} className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800" aria-label="Taslağı sil" title="Sil"><Trash2 className="h-4 w-4" /></button>
+            </div>
+          </div>
+          <div className="mt-2 space-y-1">
+            {c.columns.slice(0, 2).map((x) => <ComboBalls key={columnKey(x)} main={x.main_numbers} bonus={x.bonus_number} size="xs" />)}
+            {c.columns.length > 2 && <p className="text-[11px] text-slate-500">+{c.columns.length - 2} kolon daha</p>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const CouponDock = () => {
+  const { user, logout, draft, drafts, open, setOpen } = useCoupon();
+  const [tab, setTab] = useState("draft");
+  const [authFor, setAuthFor] = useState(null); // "save" | "saved" | "login"
+  const n = draft.columns.length;
+
+  const showSaved = () => (user ? setTab("saved") : setAuthFor("saved"));
+
+  return (
+    <>
+      {open && (
+        <section data-testid="coupon-dock" role="dialog" aria-label="Kupon"
+          className="coupon-dock fixed z-50 inset-x-2 bottom-2 sm:inset-x-auto sm:right-6 sm:bottom-24 sm:w-[23rem] max-h-[80vh] sm:max-h-[min(36rem,calc(100vh-8rem))] flex flex-col rounded-2xl border border-slate-700/80 bg-[#0d1322] shadow-2xl shadow-black/60 overflow-hidden">
+          <header className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-amber-500/15 to-transparent border-b border-slate-800">
+            <div className="h-9 w-9 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center shrink-0"><Ticket className="h-4 w-4" /></div>
+            <div className="flex-1 min-w-0">
+              <p className="font-display font-bold text-slate-50 leading-tight">Kuponum</p>
+              <p className="text-[11px] text-slate-400 truncate" data-testid="coupon-user">
+                {user ? <>{user.name || user.email}</> : "Giriş yapılmadı"}
+              </p>
+            </div>
+            {user ? (
+              <button data-testid="coupon-logout-button" onClick={() => logout("Çıkış yapıldı")} className="p-2 rounded-md text-slate-400 hover:text-slate-100" aria-label="Çıkış yap" title="Çıkış yap"><LogOut className="h-4 w-4" /></button>
+            ) : (
+              <button data-testid="coupon-login-button" onClick={() => setAuthFor("login")} className="p-2 rounded-md text-slate-400 hover:text-slate-100" aria-label="Giriş yap" title="Giriş yap"><UserRound className="h-4 w-4" /></button>
+            )}
+            <button data-testid="coupon-close-button" onClick={() => setOpen(false)} className="p-2 rounded-md text-slate-400 hover:text-slate-100" aria-label="Kapat"><X className="h-4 w-4" /></button>
+          </header>
+
+          {authFor ? (
+            <div className="flex-1 overflow-y-auto p-4">
+              <AuthForm onCancel={() => setAuthFor(null)} onDone={() => { if (authFor === "saved") setTab("saved"); setAuthFor(null); }} />
+            </div>
+          ) : (
+            <>
+              <nav className="grid grid-cols-2 text-xs font-semibold border-b border-slate-800">
+                <button data-testid="coupon-tab-draft" onClick={() => setTab("draft")} className={`py-2.5 border-b-2 ${tab === "draft" ? "border-amber-500 text-amber-300" : "border-transparent text-slate-400 hover:text-slate-200"}`}>
+                  Açık Kupon ({n})
+                </button>
+                <button data-testid="coupon-tab-saved" onClick={showSaved} className={`py-2.5 border-b-2 ${tab === "saved" ? "border-amber-500 text-amber-300" : "border-transparent text-slate-400 hover:text-slate-200"}`}>
+                  Taslaklarım{user ? ` (${drafts.length})` : ""}
+                </button>
+              </nav>
+              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} />}
+            </>
+          )}
+        </section>
+      )}
+
+      <button data-testid="coupon-dock-toggle" onClick={() => setOpen(!open)} aria-label={open ? "Kuponu kapat" : "Kuponu aç"}
+        className={`fixed z-50 right-4 bottom-4 sm:right-6 sm:bottom-6 h-14 w-14 rounded-full bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/25 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 ${open ? "max-sm:hidden" : ""}`}>
+        {open ? <X className="h-6 w-6" /> : <Ticket className="h-6 w-6" />}
+        {!open && n > 0 && (
+          <span data-testid="coupon-badge" className="absolute -top-1 -right-1 min-w-[1.4rem] h-[1.4rem] px-1 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center ring-2 ring-[#0b0f19]">{n}</span>
+        )}
+      </button>
+    </>
+  );
+};
+
+export default CouponDock;

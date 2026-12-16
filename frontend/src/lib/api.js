@@ -8,6 +8,27 @@ export const drawApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_
 
 export const backtestApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/backtest` });
 
+export const TOKEN_KEY = "auth-token";
+
+const withAuth = (instance) => {
+  instance.interceptors.request.use((config) => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+    return config;
+  });
+  return instance;
+};
+
+export const authApi = withAuth(axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/auth` }));
+
+export const couponApi = withAuth(axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/coupons` }));
+
+export const errorText = (err, fallback) => {
+  const d = err?.response?.data?.detail;
+  if (Array.isArray(d)) return (d[0]?.msg || fallback).replace("Value error, ", "");
+  return d || fallback;
+};
+
 export const fmt = (n) => Number(n).toLocaleString("tr-TR");
 
 export const fmtMean = (n) =>

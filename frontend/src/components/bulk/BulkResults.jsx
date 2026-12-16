@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { ListChecks, Copy, FileSpreadsheet, Trash2, X, Loader2, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ListChecks, Copy, FileSpreadsheet, Trash2, X, Loader2, ChevronLeft, ChevronRight, AlertTriangle, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import api, { fmt, downloadBlob } from "@/lib/api";
 import { Panel, Label } from "@/components/Panel";
 import { ComboBalls, Ball } from "@/components/Ball";
+import { useCoupon, toColumn } from "@/context/CouponContext";
 
 const PAGE = 100;
 
@@ -28,6 +29,35 @@ const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
   const rows = result?.results || [];
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const p = Math.min(page, pages - 1);
+  const { addColumns } = useCoupon();
+  const [selected, setSelected] = useState(() => new Set());
+  const pageRows = rows.slice(p * PAGE, (p + 1) * PAGE);
+
+  // Listeden çıkan ID'ler seçimden de düşer
+  useEffect(() => {
+    setSelected((sel) => {
+      const present = new Set(rows.map((r) => r.index));
+      const next = new Set([...sel].filter((i) => present.has(i)));
+      return next.size === sel.size ? sel : next;
+    });
+  }, [rows]);
+
+  const toggle = (idx) => setSelected((sel) => {
+    const next = new Set(sel);
+    next.has(idx) ? next.delete(idx) : next.add(idx);
+    return next;
+  });
+  const pageAllSelected = pageRows.length > 0 && pageRows.every((r) => selected.has(r.index));
+  const togglePage = () => setSelected((sel) => {
+    const next = new Set(sel);
+    pageRows.forEach((r) => (pageAllSelected ? next.delete(r.index) : next.add(r.index)));
+    return next;
+  });
+  const addToCoupon = () => {
+    // Kupona yalnızca kolonun sayıları gider, havuz ID'si gitmez.
+    const cols = rows.filter((r) => selected.has(r.index)).map((r) => toColumn(r.main_numbers, r.bonus_number));
+    if (addColumns(cols)) setSelected(new Set());
+  };
 
   const copy = async () => {
     await navigator.clipboard.writeText(rows.map((r) => `${r.index}\t${r.formatted}`).join("\n"));
@@ -49,8 +79,11 @@ const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
 
   const action = (
     <div className="flex flex-wrap gap-2">
+      <button data-testid="bulk-add-coupon-button" onClick={addToCoupon} disabled={!selected.size} className="btn btn-primary">
+        <Ticket className="h-4 w-4" /> Kupona Ekle{selected.size ? ` (${selected.size})` : ""}
+      </button>
       <button data-testid="bulk-copy-button" onClick={copy} disabled={!rows.length} className="btn btn-ghost"><Copy className="h-4 w-4" /> Kopyala</button>
-      <button data-testid="bulk-excel-button" onClick={exportExcel} disabled={!rows.length || exporting} className="btn btn-primary">
+      <button data-testid="bulk-excel-button" onClick={exportExcel} disabled={!rows.length || exporting} className="btn btn-ghost">
         {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} Excel'e Aktar
       </button>
       <button data-testid="bulk-clear-button" onClick={clear} disabled={!ids.length} className="btn btn-danger"><Trash2 className="h-4 w-4" /></button>
@@ -74,10 +107,19 @@ const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
             </div>
           )}
           {result && <TopNumbers freq={result.main_freq} />}
+          {!!rows.length && (
+            <p data-testid="bulk-select-hint" className="text-xs text-slate-500">
+              Kupona eklemek istediğiniz kolonları seçin{selected.size ? <> · <span className="text-amber-300">{selected.size} seçili</span> · <button onClick={() => setSelected(new Set())} className="underline hover:text-slate-300">seçimi kaldır</button></> : ""}. Kupona yalnızca sayılar eklenir, ID eklenmez.
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table data-testid="bulk-results-table" className="w-full text-sm">
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-[0.15em] text-slate-500 border-b border-slate-800">
+                  <th className="py-3 pr-3 w-8">
+                    <input type="checkbox" data-testid="bulk-select-page" checked={pageAllSelected} onChange={togglePage} disabled={!pageRows.length}
+                      className="h-4 w-4 accent-amber-500 cursor-pointer align-middle" aria-label="Bu sayfadakilerin tümünü seç" />
+                  </th>
                   <th className="py-3 pr-4 font-semibold">#</th>
                   <th className="py-3 pr-4 font-semibold">ID</th>
                   <th className="py-3 pr-4 font-semibold">Kolon</th>
@@ -86,14 +128,19 @@ const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(p * PAGE, (p + 1) * PAGE).map((r, k) => (
-                  <tr key={r.index} data-testid={`bulk-row-${r.index}`} className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors">
+                {pageRows.map((r, k) => (
+                  <tr key={r.index} data-testid={`bulk-row-${r.index}`} onClick={() => toggle(r.index)}
+                    className={`border-b border-slate-800/60 cursor-pointer transition-colors ${selected.has(r.index) ? "bg-amber-500/[0.07]" : "hover:bg-slate-800/30"}`}>
+                    <td className="py-3 pr-3">
+                      <input type="checkbox" data-testid={`bulk-select-${r.index}`} checked={selected.has(r.index)} onChange={() => toggle(r.index)} onClick={(e) => e.stopPropagation()}
+                        className="h-4 w-4 accent-amber-500 cursor-pointer align-middle" aria-label={`${r.formatted} kolonunu seç`} />
+                    </td>
                     <td className="py-3 pr-4 font-mono text-slate-500">{p * PAGE + k + 1}</td>
                     <td className="py-3 pr-4 font-mono text-amber-300">#{fmt(r.index)}</td>
                     <td className="py-3 pr-4"><div className="min-w-max"><ComboBalls main={r.main_numbers} bonus={r.bonus_number} size="sm" /></div></td>
                     <td className="py-3 pr-4 font-mono text-slate-300 whitespace-nowrap">{r.formatted}</td>
                     <td className="py-3 text-right">
-                      <button data-testid={`bulk-remove-${r.index}`} onClick={() => onRemove(r.index)} className="p-2 rounded-md text-slate-500 hover:text-rose-400" aria-label="Listeden çıkar"><X className="h-4 w-4" /></button>
+                      <button data-testid={`bulk-remove-${r.index}`} onClick={(e) => { e.stopPropagation(); onRemove(r.index); }} className="p-2 rounded-md text-slate-500 hover:text-rose-400" aria-label="Listeden çıkar"><X className="h-4 w-4" /></button>
                     </td>
                   </tr>
                 ))}

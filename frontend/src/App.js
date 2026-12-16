@@ -13,6 +13,8 @@ import IdGeneratorPage from "@/components/idgen/IdGeneratorPage";
 import DrawsPage from "@/components/draws/DrawsPage";
 import BulkLookupPage from "@/components/bulk/BulkLookupPage";
 import BacktestPage from "@/components/backtest/BacktestPage";
+import CouponDock from "@/components/coupon/CouponDock";
+import { CouponProvider } from "@/context/CouponContext";
 
 const EMPTY = { total_combinations: 0, unique_five_combos: 0, generated_at: null };
 
@@ -69,6 +71,7 @@ function App() {
   const total = stats.total_combinations;
 
   return (
+    <CouponProvider>
     <div className="app-bg min-h-screen text-slate-200 flex">
       <Toaster theme="dark" position="top-right" richColors />
       <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} total={total} />
@@ -84,7 +87,9 @@ function App() {
       </main>
       )}
       </div>
+      <CouponDock />
     </div>
+    </CouponProvider>
   );
 }
 

@@ -1,0 +1,90 @@
+"""/api/auth ve /api/coupons entegrasyon testleri (çalışan backend gerekir).
+
+Test hesapları çalışma anında rastgele üretilir (@example.com) ve test sonunda Mongo'dan silinir.
+"""
+import os
+import secrets
+import uuid
+
+import pytest
+import requests
+from dotenv import load_dotenv
+from pymongo import MongoClient
+
+load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
+BASE = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8002").rstrip("/")
+AUTH, COUPONS = f"{BASE}/api/auth", f"{BASE}/api/coupons"
+COL = {"main_numbers": [34, 5, 12, 23, 27], "bonus_number": 8}
+
+
+@pytest.fixture(scope="module")
+def mongo():
+    db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
+    yield db
+    ids = [u["id"] for u in db.users.find({"email": {"$regex": r"^test-kupon-.*@example\.com$"}}, {"id": 1})]
+    db.coupons.delete_many({"user_id": {"$in": ids}})
+    db.users.delete_many({"id": {"$in": ids}})
+
+
+def new_user(mongo):
+    email = f"test-kupon-{uuid.uuid4().hex[:10]}@example.com"
+    password = secrets.token_urlsafe(12)
+    r = requests.post(f"{AUTH}/register", json={"email": email, "password": password}, timeout=10)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    return {"email": email, "password": password, "h": {"Authorization": f"Bearer {data['token']}"}, "id": data["user"]["id"]}
+
+
+def test_register_login_me(mongo):
+    u = new_user(mongo)
+    assert requests.post(f"{AUTH}/register", json={"email": u["email"].upper(), "password": u["password"]}).status_code == 400
+    r = requests.post(f"{AUTH}/login", json={"email": u["email"], "password": u["password"]})
+    assert r.status_code == 200 and r.json()["user"]["email"] == u["email"]
+    assert requests.post(f"{AUTH}/login", json={"email": u["email"], "password": "yanlis-sifre"}).status_code == 401
+    me = requests.get(f"{AUTH}/me", headers=u["h"])
+    assert me.status_code == 200 and "password_hash" not in me.json()
+    assert requests.get(f"{AUTH}/me", headers={"Authorization": "Bearer bozuk"}).status_code == 401
+
+
+def test_coupons_require_login():
+    assert requests.get(COUPONS).status_code == 401
+    assert requests.post(COUPONS, json={"columns": [COL]}).status_code == 401
+
+
+def test_coupon_crud_and_no_ids(mongo):
+    u = new_user(mongo)
+    r = requests.post(COUPONS, headers=u["h"], json={"name": "Hafta sonu", "columns": [COL, COL, {"main_numbers": [1, 2, 3, 4, 5], "bonus_number": 1}]})
+    assert r.status_code == 200, r.text
+    c = r.json()
+    assert c["status"] == "taslak" and c["name"] == "Hafta sonu"
+    assert c["columns"] == [{"main_numbers": [5, 12, 23, 27, 34], "bonus_number": 8}, {"main_numbers": [1, 2, 3, 4, 5], "bonus_number": 1}]
+
+    # Kolonda ID gönderilirse reddedilir ve hiçbir yerde saklanmaz
+    bad = requests.post(COUPONS, headers=u["h"], json={"columns": [{**COL, "index": 37707}]})
+    assert bad.status_code == 422
+    stored = mongo.coupons.find_one({"id": c["id"]}, {"_id": 0})
+    assert set(stored["columns"][0]) == {"main_numbers", "bonus_number"}
+
+    upd = requests.put(f"{COUPONS}/{c['id']}", headers=u["h"], json={"columns": [COL]})
+    assert upd.status_code == 200 and len(upd.json()["columns"]) == 1 and upd.json()["name"] == "Hafta sonu"
+    assert [x["id"] for x in requests.get(COUPONS, headers=u["h"]).json()] == [c["id"]]
+    assert requests.delete(f"{COUPONS}/{c['id']}", headers=u["h"]).status_code == 200
+    assert requests.get(COUPONS, headers=u["h"]).json() == []
+
+
+def test_coupon_validation(mongo):
+    u = new_user(mongo)
+    for col in ({"main_numbers": [1, 2, 3, 4, 40], "bonus_number": 1},
+                {"main_numbers": [1, 1, 3, 4, 5], "bonus_number": 1},
+                {"main_numbers": [1, 2, 3, 4, 5], "bonus_number": 15}):
+        assert requests.post(COUPONS, headers=u["h"], json={"columns": [col]}).status_code == 422
+    assert requests.post(COUPONS, headers=u["h"], json={"columns": []}).status_code == 422
+
+
+def test_coupons_isolated_between_users(mongo):
+    a, b = new_user(mongo), new_user(mongo)
+    c = requests.post(COUPONS, headers=a["h"], json={"columns": [COL]}).json()
+    assert requests.get(COUPONS, headers=b["h"]).json() == []
+    assert requests.put(f"{COUPONS}/{c['id']}", headers=b["h"], json={"columns": [COL]}).status_code == 404
+    assert requests.delete(f"{COUPONS}/{c['id']}", headers=b["h"]).status_code == 404
+    assert len(requests.get(COUPONS, headers=a["h"]).json()) == 1
