@@ -1,0 +1,14 @@
+# Yerel çalıştırma için gereken paketler (requirements.txt Emergent imajından gelir;
+# emergentintegrations / litellm gibi yerelde kurulamayan paketler içerir).
+fastapi==0.110.1
+starlette==0.37.2
+uvicorn==0.25.0
+motor==3.3.1
+pymongo==4.6.3
+numpy==2.4.6
+openpyxl==3.1.5
+pydantic==2.13.5
+python-dotenv==1.2.4
+# testler
+pytest==9.1.1
+requests==2.34.2
