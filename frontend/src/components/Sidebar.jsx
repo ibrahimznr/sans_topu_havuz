@@ -1,13 +1,18 @@
-import { Dice5, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X } from "lucide-react";
+import { useState } from "react";
+import { Dice5, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown } from "lucide-react";
 import { fmt } from "@/lib/api";
 
 export const TABS = [
-  { id: "sans", label: "Şans Topu", desc: "Kombinasyon havuzu", icon: Dice5 },
+  { id: "sans", label: "Şans Topu", desc: "Kombinasyon havuzu", icon: Dice5, group: "games" },
   { id: "ids", label: "Otomatik ID Üreteci", desc: "Hedef ortalamalı ID", icon: Hash },
   { id: "draws", label: "Çekilişler", desc: "Eşleşme & istatistik", icon: BarChart3 },
   { id: "bulk", label: "Toplu ID Sorgu", desc: "Ard arda ID eşleştirme", icon: ScanSearch },
   { id: "test", label: "Geriye Dönük Test", desc: "Yöntemi geçmişte dene", icon: FlaskConical },
 ];
+
+// Menü grupları: grubu olan sekmeler başlığın altında listelenir.
+const GROUPS = { games: { label: "Şans Oyunları", icon: Clover } };
+const GROUP_STORE = "sidebar-groups-closed";
 
 const NavItem = ({ t, active, collapsed, onClick }) => (
   <button
@@ -27,6 +32,54 @@ const NavItem = ({ t, active, collapsed, onClick }) => (
   </button>
 );
 
+const NavGroup = ({ id, tabs, tab, collapsed, onSelect }) => {
+  const g = GROUPS[id];
+  const hasActive = tabs.some((t) => t.id === tab);
+  const [closed, setClosed] = useState(() => JSON.parse(localStorage.getItem(GROUP_STORE) || "[]").includes(id));
+  const open = !closed || hasActive; // aktif sekme gruptaysa grup hep açık
+  const toggle = () => setClosed((c) => {
+    const list = JSON.parse(localStorage.getItem(GROUP_STORE) || "[]").filter((x) => x !== id);
+    if (!c) list.push(id);
+    localStorage.setItem(GROUP_STORE, JSON.stringify(list));
+    return !c;
+  });
+
+  if (collapsed) {
+    // Daraltılmış menüde başlık yerine ince bir ayraç; sekmeler simge olarak kalır
+    return (
+      <div data-testid={`nav-group-${id}`} className="space-y-1.5 pb-1.5 border-b border-slate-800/80" title={g.label}>
+        {tabs.map((t) => <NavItem key={t.id} t={t} active={tab === t.id} collapsed onClick={() => onSelect(t.id)} />)}
+      </div>
+    );
+  }
+  return (
+    <div data-testid={`nav-group-${id}`}>
+      <button data-testid={`nav-group-toggle-${id}`} onClick={toggle} aria-expanded={open}
+        className="w-full flex items-center gap-2 px-3 pt-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 hover:text-slate-200">
+        <g.icon className="h-4 w-4 text-amber-400 shrink-0" />
+        <span className="flex-1 text-left truncate">{g.label}</span>
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "" : "-rotate-90"}`} />
+      </button>
+      {open && (
+        <div className="ml-3 pl-2 border-l border-slate-800 space-y-1.5">
+          {tabs.map((t) => <NavItem key={t.id} t={t} active={tab === t.id} onClick={() => onSelect(t.id)} />)}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// TABS sırasını koruyarak gruplu sekmeleri ilk göründükleri yerde tek blokta toplar
+const navBlocks = () => {
+  const blocks = [];
+  for (const t of TABS) {
+    const last = blocks[blocks.length - 1];
+    if (t.group && last?.group === t.group) last.tabs.push(t);
+    else blocks.push(t.group ? { group: t.group, tabs: [t] } : { tab: t });
+  }
+  return blocks;
+};
+
 const Sidebar = ({ tab, onTab, collapsed, onToggle, mobileOpen, onClose, total }) => (
   <>
     <div onClick={onClose} className={`md:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity ${mobileOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`} data-testid="sidebar-overlay" />
@@ -45,9 +98,11 @@ const Sidebar = ({ tab, onTab, collapsed, onToggle, mobileOpen, onClose, total }
         <button data-testid="sidebar-close-mobile" onClick={onClose} className="md:hidden p-2 rounded-md text-slate-400 hover:text-slate-100" aria-label="Menüyü kapat"><X className="h-5 w-5" /></button>
       </div>
       <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto" data-testid="tab-nav">
-        {TABS.map((t) => (
-          <NavItem key={t.id} t={t} active={tab === t.id} collapsed={collapsed && !mobileOpen} onClick={() => { onTab(t.id); onClose(); }} />
-        ))}
+        {navBlocks().map((b) => (b.group ? (
+          <NavGroup key={b.group} id={b.group} tabs={b.tabs} tab={tab} collapsed={collapsed && !mobileOpen} onSelect={(id) => { onTab(id); onClose(); }} />
+        ) : (
+          <NavItem key={b.tab.id} t={b.tab} active={tab === b.tab.id} collapsed={collapsed && !mobileOpen} onClick={() => { onTab(b.tab.id); onClose(); }} />
+        )))}
       </nav>
       <div className="hidden md:block p-3 border-t border-slate-800/80">
         <button data-testid="sidebar-toggle" onClick={onToggle} className={`side-item w-full ${collapsed ? "justify-center" : ""}`} aria-label={collapsed ? "Menüyü genişlet" : "Menüyü daralt"}>
