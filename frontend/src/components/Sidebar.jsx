@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Dice5, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket } from "lucide-react";
+import { Dice5, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins } from "lucide-react";
 import { fmt } from "@/lib/api";
 
 export const TABS = [
+  { id: "kazikazan", label: "Kazı Kazan", desc: "Hazırlanıyor", icon: Coins, soon: true },
   { id: "sans", label: "Şans Topu", desc: "Kombinasyon havuzu", icon: Dice5, group: "games" },
   { id: "sayisal", label: "Çılgın Sayısal Loto", desc: "Hazırlanıyor", icon: Sparkles, group: "games", soon: true },
   { id: "superloto", label: "Süper Loto", desc: "Hazırlanıyor", icon: Gem, group: "games", soon: true },
@@ -15,7 +16,7 @@ export const TABS = [
 ];
 
 // Menü grupları: grubu olan sekmeler başlığın altında listelenir.
-const GROUPS = { games: { label: "Şans Oyunları", icon: Clover } };
+export const GROUPS = { games: { label: "Şans Oyunları", icon: Clover } };
 const GROUP_STORE = "sidebar-groups-closed";
 
 const NavItem = ({ t, active, collapsed, onClick }) => (
