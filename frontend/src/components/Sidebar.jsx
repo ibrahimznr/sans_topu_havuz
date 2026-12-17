@@ -1,9 +1,13 @@
 import { useState } from "react";
-import { Dice5, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown } from "lucide-react";
+import { Dice5, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket } from "lucide-react";
 import { fmt } from "@/lib/api";
 
 export const TABS = [
   { id: "sans", label: "Şans Topu", desc: "Kombinasyon havuzu", icon: Dice5, group: "games" },
+  { id: "sayisal", label: "Çılgın Sayısal Loto", desc: "Hazırlanıyor", icon: Sparkles, group: "games", soon: true },
+  { id: "superloto", label: "Süper Loto", desc: "Hazırlanıyor", icon: Gem, group: "games", soon: true },
+  { id: "onnumara", label: "On Numara", desc: "Hazırlanıyor", icon: Grid3x3, group: "games", soon: true },
+  { id: "millipiyango", label: "Milli Piyango", desc: "Hazırlanıyor", icon: Ticket, group: "games", soon: true },
   { id: "ids", label: "Otomatik ID Üreteci", desc: "Hedef ortalamalı ID", icon: Hash },
   { id: "draws", label: "Çekilişler", desc: "Eşleşme & istatistik", icon: BarChart3 },
   { id: "bulk", label: "Toplu ID Sorgu", desc: "Ard arda ID eşleştirme", icon: ScanSearch },

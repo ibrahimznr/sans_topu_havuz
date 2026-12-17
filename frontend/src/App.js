@@ -3,7 +3,8 @@ import "@/App.css";
 import { Toaster, toast } from "sonner";
 import api from "@/lib/api";
 import Header from "@/components/Header";
-import Sidebar from "@/components/Sidebar";
+import Sidebar, { TABS } from "@/components/Sidebar";
+import ComingSoonPage from "@/components/ComingSoonPage";
 import Hero from "@/components/Hero";
 import IdSearch from "@/components/IdSearch";
 import FilterPanel from "@/components/FilterPanel";
@@ -77,7 +78,7 @@ function App() {
       <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} total={total} />
       <div className="flex-1 min-w-0">
       <Header total={total} onClear={clear} clearing={clearing} tab={tab} onMenu={() => setMenuOpen(true)} />
-      {tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : (
+      {TABS.find((t) => t.id === tab)?.soon ? <ComingSoonPage key={tab} tab={TABS.find((t) => t.id === tab)} /> : tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
         <Hero stats={stats} onGenerate={generate} generating={generating} />
         <IdSearch total={total} resetKey={resetKey} />

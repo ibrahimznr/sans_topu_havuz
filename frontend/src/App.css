@@ -95,3 +95,9 @@ input[type=date].field { color-scheme: dark; }
 .coupon-bubble-out { background: rgba(245, 158, 11, 0.07); border-color: rgba(245, 158, 11, 0.22); border-bottom-right-radius: 0.3rem; margin-left: auto; }
 .coupon-dock { animation: coupon-pop 0.18s ease-out; transform-origin: bottom right; }
 @keyframes coupon-pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* Menü uzayınca beliren kaydırma çubuğu: ince ve koyu */
+.side nav { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+.side nav::-webkit-scrollbar { width: 6px; }
+.side nav::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+.side nav::-webkit-scrollbar-track { background: transparent; }
