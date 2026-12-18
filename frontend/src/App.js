@@ -14,6 +14,7 @@ import IdGeneratorPage from "@/components/idgen/IdGeneratorPage";
 import DrawsPage from "@/components/draws/DrawsPage";
 import BulkLookupPage from "@/components/bulk/BulkLookupPage";
 import BacktestPage from "@/components/backtest/BacktestPage";
+import SuperLotoPage from "@/components/superloto/SuperLotoPage";
 import CouponDock from "@/components/coupon/CouponDock";
 import { CouponProvider } from "@/context/CouponContext";
 
@@ -78,7 +79,7 @@ function App() {
       <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} total={total} />
       <div className="flex-1 min-w-0">
       <Header total={total} onClear={clear} clearing={clearing} tab={tab} onMenu={() => setMenuOpen(true)} />
-      {TABS.find((t) => t.id === tab)?.soon ? <ComingSoonPage key={tab} tab={TABS.find((t) => t.id === tab)} /> : tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : (
+      {TABS.find((t) => t.id === tab)?.soon ? <ComingSoonPage key={tab} tab={TABS.find((t) => t.id === tab)} /> : tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : tab === "superloto" ? <SuperLotoPage /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
         <Hero stats={stats} onGenerate={generate} generating={generating} />
         <IdSearch total={total} resetKey={resetKey} />

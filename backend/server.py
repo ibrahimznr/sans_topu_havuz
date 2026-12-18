@@ -17,6 +17,7 @@ from draws_routes import make_draws_router
 from backtest_routes import make_backtest_router
 from auth_routes import make_auth, secret_key
 from coupons_routes import make_coupons_router
+from superloto import make_superloto_router
 import random
 import asyncio
 import io
@@ -305,6 +306,7 @@ app.include_router(make_backtest_router(db))
 auth_router, current_user = make_auth(db)
 app.include_router(auth_router)
 app.include_router(make_coupons_router(db, current_user))
+app.include_router(make_superloto_router(db))
 
 app.add_middleware(
     CORSMiddleware,

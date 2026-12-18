@@ -8,6 +8,8 @@ export const drawApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_
 
 export const backtestApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/backtest` });
 
+export const superLotoApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/superloto` });
+
 export const TOKEN_KEY = "auth-token";
 
 const withAuth = (instance) => {

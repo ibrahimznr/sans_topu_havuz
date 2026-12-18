@@ -6,6 +6,11 @@
 
 - **Şans Topu:** C(34,5) = 278.256 beşlinin her biri bir kez, artı top rastgele; sıra no ile arama, sayı filtreleme,
   örnek tahminler, Excel'e aktarma.
+- **Süper Loto:** C(60,6) = 50.063.860 altılının her biri bir kez, rastgele sırada (sıra = ID); Şans Topu ile aynı
+  sayfa: üretme / temizleme, sıra no ile arama, 6 sayı seçip ID bulma, örnek tahminler, Excel'e aktarma (ilk 100.000).
+  Havuz bellekte altılıların sıra numarası (colex, uint32) olarak tutulur (~200 MB) ve MongoDB GridFS'e (`superloto`
+  kovası, meta: `superloto_meta`) tek dosya olarak yazılır; backend açılışta arka planda yükler (birkaç saniye, bu
+  sırada uçlar 503). Üretim ~10 sn sürer ve tüm ID'leri değiştirir.
 - **Otomatik ID Üreteci:** hedef ortalamalı (aritmetik / geometrik / harmonik) ID listeleri.
 - **Çekilişler:** tek tek, metinle ya da Excel şablonuyla toplu çekiliş girişi; havuzla eşleşme ve istatistikler.
 - **Toplu ID Sorgu** ve **Geriye Dönük Test**.
@@ -68,6 +73,9 @@ $env:PYTHONIOENCODING = "utf-8"
 ```
 
 Not: `tests/test_kombinasyonlar.py` havuzu silip yeniden üretir (`/clear` + `/generate`); havuzdaki ID'ler değişir.
+`tests/test_superloto.py` Süper Loto havuzunu değiştirmez (havuz boşsa havuza bağlı testler atlanır); yeniden üretme
+testi yalnızca `$env:SUPERLOTO_TEST_GENERATE = "1"` ile çalışır. `--reload` ile çalışan backend test dosyası
+değişince yeniden başlar ve havuzu birkaç saniye yeniden yükler.
 Yalnızca belirli dosyaları çalıştırmak için: `... -m pytest tests/test_coupons.py tests/test_draws.py -q`
 
 ## Veri

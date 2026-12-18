@@ -1,5 +1,6 @@
-const NumberGrid = ({ max, isSelected, isDisabled, onToggle, bonus = false, testId }) => (
-  <div data-testid={testId} className={`grid gap-2 ${bonus ? "grid-cols-7" : "grid-cols-7 sm:grid-cols-10 lg:grid-cols-[repeat(17,minmax(0,1fr))]"}`}>
+// cols: ana sayı ızgarasının sütun sınıfları (varsayılan Şans Topu 1–34 düzeni)
+const NumberGrid = ({ max, isSelected, isDisabled, onToggle, bonus = false, testId, cols }) => (
+  <div data-testid={testId} className={`grid gap-2 ${bonus ? "grid-cols-7" : cols || "grid-cols-7 sm:grid-cols-10 lg:grid-cols-[repeat(17,minmax(0,1fr))]"}`}>
     {Array.from({ length: max }, (_, i) => i + 1).map((n) => {
       const sel = isSelected(n);
       return (

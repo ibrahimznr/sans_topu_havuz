@@ -6,7 +6,7 @@ export const TABS = [
   { id: "kazikazan", label: "Kazı Kazan", desc: "Hazırlanıyor", icon: Coins, soon: true },
   { id: "sans", label: "Şans Topu", desc: "Kombinasyon havuzu", icon: Dice5, group: "games" },
   { id: "sayisal", label: "Çılgın Sayısal Loto", desc: "Hazırlanıyor", icon: Sparkles, group: "games", soon: true },
-  { id: "superloto", label: "Süper Loto", desc: "Hazırlanıyor", icon: Gem, group: "games", soon: true },
+  { id: "superloto", label: "Süper Loto", desc: "Kombinasyon havuzu", icon: Gem, group: "games" },
   { id: "onnumara", label: "On Numara", desc: "Hazırlanıyor", icon: Grid3x3, group: "games", soon: true },
   { id: "millipiyango", label: "Milli Piyango", desc: "Hazırlanıyor", icon: Ticket, group: "games", soon: true },
   { id: "ids", label: "Otomatik ID Üreteci", desc: "Hedef ortalamalı ID", icon: Hash },

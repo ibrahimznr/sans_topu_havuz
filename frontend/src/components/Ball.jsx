@@ -15,7 +15,11 @@ export const ComboBalls = ({ main, bonus, size = "sm", testIdPrefix }) => (
     {main.map((n, i) => (
       <Ball key={i} n={n} size={size} testId={testIdPrefix ? `${testIdPrefix}-main-${i}` : undefined} />
     ))}
-    <span className={`text-slate-500 font-mono ${size === "xs" ? "text-xs" : "px-0.5"}`}>+</span>
-    <Ball n={bonus} bonus size={size} testId={testIdPrefix ? `${testIdPrefix}-bonus` : undefined} />
+    {bonus != null && (
+      <>
+        <span className={`text-slate-500 font-mono ${size === "xs" ? "text-xs" : "px-0.5"}`}>+</span>
+        <Ball n={bonus} bonus size={size} testId={testIdPrefix ? `${testIdPrefix}-bonus` : undefined} />
+      </>
+    )}
   </div>
 );

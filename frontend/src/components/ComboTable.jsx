@@ -44,7 +44,7 @@ const ComboTable = ({ rows, testId, rowPrefix, selected, onToggle, onToggleAll }
               </td>
             )}
             <td className="py-3 px-2 font-mono text-slate-400 tabular-nums">#{fmt(r.index)}</td>
-            <td className="py-3 px-2"><div className="min-w-max"><ComboBalls main={r.main_numbers} bonus={r.bonus_number} /></div></td>
+            <td className="py-3 px-2"><div className="min-w-max"><ComboBalls main={r.main_numbers ?? r.numbers} bonus={r.bonus_number} /></div></td>
             <td className="py-3 px-2 font-mono text-amber-300/90">{r.formatted}</td>
             <td className="py-3 px-2">
               <button data-testid={`${rowPrefix}-copy-${r.index}`} onClick={(e) => { e.stopPropagation(); copy(r.formatted); }} className="p-2 rounded-md text-slate-400 hover:text-amber-300 hover:bg-slate-800 transition-colors" aria-label="Kopyala">
