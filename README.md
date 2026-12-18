@@ -1,6 +1,6 @@
-# sans_topu_havuz
+# Kolon Havuzu
 
-Şans Topu kombinasyon havuzu ve kupon aracı: FastAPI + MongoDB backend, React (CRA + CRACO, Tailwind, shadcn/ui) frontend.
+Şans oyunları (Şans Topu, Süper Loto) için kombinasyon havuzu, çekiliş analizi ve kupon aracı: FastAPI + MongoDB backend, React (CRA + CRACO, Tailwind, shadcn/ui) frontend.
 
 ## Özellikler
 

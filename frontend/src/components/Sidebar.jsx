@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Dice5, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins } from "lucide-react";
-import { fmt } from "@/lib/api";
+import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins } from "lucide-react";
 
 export const TABS = [
   { id: "kazikazan", label: "Kazı Kazan", desc: "Hazırlanıyor", icon: Coins, soon: true },
@@ -85,7 +84,7 @@ const navBlocks = () => {
   return blocks;
 };
 
-const Sidebar = ({ tab, onTab, collapsed, onToggle, mobileOpen, onClose, total }) => (
+const Sidebar = ({ tab, onTab, collapsed, onToggle, mobileOpen, onClose }) => (
   <>
     <div onClick={onClose} className={`md:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity ${mobileOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`} data-testid="sidebar-overlay" />
     <aside
@@ -95,10 +94,10 @@ const Sidebar = ({ tab, onTab, collapsed, onToggle, mobileOpen, onClose, total }
         ${collapsed ? "md:w-[76px]" : "md:w-64"} w-72 ${mobileOpen ? "translate-x-0" : "-translate-x-full"} md:translate-x-0`}
     >
       <div className={`h-16 flex items-center gap-3 px-4 border-b border-slate-800/80 ${collapsed ? "md:justify-center" : ""}`}>
-        <div className="p-2 rounded-lg bg-amber-500 text-slate-950 shrink-0"><Dice5 className="h-5 w-5" /></div>
+        <div className="p-2 rounded-lg bg-amber-500 text-slate-950 shrink-0"><Layers className="h-5 w-5" /></div>
         <div className={`min-w-0 flex-1 ${collapsed ? "md:hidden" : ""}`}>
-          <p data-testid="app-title" className="font-display font-black tracking-tight text-slate-50 truncate">Şans Topu</p>
-          <p className="text-[11px] text-slate-400 font-mono truncate">{fmt(total)} kolon</p>
+          <p data-testid="app-title" className="font-display font-black tracking-tight text-slate-50 truncate">Kolon Havuzu</p>
+          <p className="text-[11px] text-slate-400 truncate">Şans oyunları analizi</p>
         </div>
         <button data-testid="sidebar-close-mobile" onClick={onClose} className="md:hidden p-2 rounded-md text-slate-400 hover:text-slate-100" aria-label="Menüyü kapat"><X className="h-5 w-5" /></button>
       </div>

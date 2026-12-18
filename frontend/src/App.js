@@ -76,7 +76,7 @@ function App() {
     <CouponProvider>
     <div className="app-bg min-h-screen text-slate-200 flex">
       <Toaster theme="dark" position="top-right" richColors />
-      <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} total={total} />
+      <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex-1 min-w-0">
       <Header total={total} onClear={clear} clearing={clearing} tab={tab} onMenu={() => setMenuOpen(true)} />
       {TABS.find((t) => t.id === tab)?.soon ? <ComingSoonPage key={tab} tab={TABS.find((t) => t.id === tab)} /> : tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : tab === "superloto" ? <SuperLotoPage /> : (

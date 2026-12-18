@@ -64,12 +64,25 @@ def _ball(draw, cx, cy, n, color, size=BALL, outline=False):
         _center_text(draw, cx, cy + 1, str(n), fnt, WHITE)
 
 
+APP_NAME = "Kolon Havuzu"
+
+
+def _brand(draw):
+    """Üst şeridin altına program adı (sağ üst köşe)."""
+    draw.text((W - MARGIN, 34), APP_NAME.upper(), font=font("bold", 18), fill=AMBER_INK, anchor="ra")
+
+
+def _credit(draw, y):
+    draw.text((W - MARGIN, y), f"{APP_NAME} ile hazırlanmıştır", font=font("regular", 18), fill=MUTED, anchor="ra")
+
+
 def _title(game: str) -> str:
     return "Süper Loto" if game == "superloto" else "Şans Topu"
 
 
 def _header(draw, name: str, total: int, page: Optional[str], game: str = "sanstopu"):
     draw.rectangle((0, 0, W, 14), fill=AMBER)
+    _brand(draw)
     draw.text((MARGIN, 64), f"{_title(game)} Kuponu", font=font("bold", 50), fill=INK)
     # "TASLAK" rozeti
     badge_font = font("bold", 22)
@@ -119,6 +132,7 @@ def _footer(draw, height: int):
     y = height - FOOTER_H + 40
     draw.line((MARGIN, y - 20, W - MARGIN, y - 20), fill=LINE, width=2)
     draw.text((MARGIN, y), "Bu belge bir taslaktır; oynanmış/resmî bir kupon değildir.", font=font("regular", 22), fill=MUTED)
+    _credit(draw, y + 2)
 
 
 def render_page(name: str, columns: List[dict], total: int, start_no: int = 1,
@@ -139,7 +153,7 @@ def render(name: str, columns: List[dict], fmt: str, game: str = "sanstopu") -> 
         pages = [render_page(name, ch, len(columns), 1 + k * ROWS_PER_PDF_PAGE,
                              f"{k + 1}/{len(chunks)}" if len(chunks) > 1 else None, A4_H, game)
                  for k, ch in enumerate(chunks)]
-        pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name)
+        pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name, author=APP_NAME, creator=APP_NAME)
     else:
         img = render_page(name, columns, len(columns), game=game)
         if fmt == "png":
@@ -180,6 +194,7 @@ def _fmt_day(d: Optional[str]) -> str:
 
 def _result_header(draw, name, columns, draw_doc, results, page, game="sanstopu"):
     draw.rectangle((0, 0, W, 14), fill=AMBER)
+    _brand(draw)
     draw.text((MARGIN, 64), f"{_title(game)} Kupon Sonucu", font=font("bold", 46), fill=INK)
     title = name if len(name) <= 60 else name[:57] + "…"
     draw.text((MARGIN, 136), title, font=font("bold", 30), fill=INK)
@@ -253,6 +268,7 @@ def _result_footer(draw, height, game="sanstopu"):
     cats = "6, 5, 4 ve 3 bilen" if game == "superloto" else "5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1"
     draw.text((MARGIN, y + 30), f"Yeşil: ikramiye kategorisi ({cats}). Taslaktır; resmî sonuç değildir.",
               font=font("regular", 20), fill=MUTED)
+    _credit(draw, y + 32)
 
 
 def render_result_page(name, columns, results, draw_doc, start_no=1, page=None, fixed_height=None, all_results=None,
@@ -276,7 +292,7 @@ def render_result(name: str, columns: List[dict], draw_doc: dict, fmt: str, game
         pages = [render_result_page(name, columns[a:b], results[a:b], draw_doc, a + 1,
                                     f"{k + 1}/{len(idx)}" if len(idx) > 1 else None, A4_H, everything, game)
                  for k, (a, b) in enumerate(idx)]
-        pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name)
+        pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name, author=APP_NAME, creator=APP_NAME)
     else:
         img = render_result_page(name, columns, results, draw_doc, all_results=everything, game=game)
         img.save(out, "PNG" if fmt == "png" else "JPEG", **({"optimize": True} if fmt == "png" else {"quality": 92, "optimize": True}))

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "@/App.css";
 import { Toaster, toast } from "sonner";
-import { Dice5, Download, Eye, Loader2, Trophy, ArrowRight, Link2Off } from "lucide-react";
+import { Layers, Download, Eye, Loader2, Trophy, ArrowRight, Link2Off } from "lucide-react";
 import { sharedApi, downloadBlob } from "@/lib/api";
 import { Ball } from "@/components/Ball";
 import { columnKey, EXPORT_FORMATS, fileStem } from "@/context/CouponContext";
@@ -43,7 +43,7 @@ const SharedCouponPage = ({ token }) => {
   const [draw, setDraw] = useState(null);
 
   useEffect(() => {
-    document.title = "Paylaşılan Kupon · Şans Topu Havuz";
+    document.title = "Paylaşılan Kupon · Kolon Havuzu";
     sharedApi.get(`/${encodeURIComponent(token)}`).then(({ data }) => {
       setCoupon(data);
       // Kuponun oyununun son çekilişi
@@ -62,9 +62,9 @@ const SharedCouponPage = ({ token }) => {
       <header className="sticky top-0 z-30 glass border-b border-slate-800/80">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <a href="/" className="flex items-center gap-3 min-w-0">
-            <span className="p-2 rounded-lg bg-amber-500 text-slate-950 shrink-0"><Dice5 className="h-5 w-5" /></span>
+            <span className="p-2 rounded-lg bg-amber-500 text-slate-950 shrink-0"><Layers className="h-5 w-5" /></span>
             <span className="min-w-0">
-              <span className="block font-display font-black tracking-tight text-slate-50 truncate">Şans Topu</span>
+              <span className="block font-display font-black tracking-tight text-slate-50 truncate">Kolon Havuzu</span>
               <span className="block text-[11px] text-slate-400 truncate">Paylaşılan kupon</span>
             </span>
           </a>
@@ -144,7 +144,7 @@ const SharedCouponPage = ({ token }) => {
             </section>
 
             <p className="text-center text-xs text-slate-500 mt-8">
-              Bu kupon salt okunur paylaşıldı; yalnızca sahibi değiştirebilir. <a href="/" className="text-amber-400 hover:text-amber-300">Şans Topu Havuz'a git</a>
+              Bu kupon salt okunur paylaşıldı; yalnızca sahibi değiştirebilir. <a href="/" className="text-amber-400 hover:text-amber-300">Kolon Havuzu'na git</a>
             </p>
           </>
         )}
