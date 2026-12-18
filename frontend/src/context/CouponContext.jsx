@@ -10,7 +10,7 @@ export const MAX_COLUMNS = 20;
 export const toColumn = (main, bonus) => ({ main_numbers: [...main].map(Number).sort((a, b) => a - b), bonus_number: Number(bonus) });
 export const EXPORT_FORMATS = ["pdf", "png", "jpg"];
 
-const fileStem = (name) =>
+export const fileStem = (name) =>
   (name || "kupon").replace(/ı/g, "i").replace(/İ/g, "I").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "kupon";
 
@@ -130,6 +130,30 @@ export const CouponProvider = ({ children }) => {
     }
   };
 
+  // Salt okunur paylaşım bağlantısı: aynı kupon için hep aynı bağlantı; kaldırılınca eski bağlantı açılmaz.
+  const setShareToken = (id, token) => setDrafts((list) => list.map((x) => (x.id === id ? { ...x, share_token: token } : x)));
+  const shareDraft = async (c) => {
+    try {
+      const { data } = await couponApi.post(`/${c.id}/share`);
+      setShareToken(c.id, data.share_token);
+      return data.share_token;
+    } catch (err) {
+      if (err.response?.status === 401) logout("Oturumunuz kapandı, lütfen yeniden giriş yapın.");
+      else toast.error(errorText(err, "Paylaşım bağlantısı oluşturulamadı"));
+      return null;
+    }
+  };
+  const unshareDraft = async (c) => {
+    try {
+      await couponApi.delete(`/${c.id}/share`);
+      setShareToken(c.id, null);
+      toast.success("Paylaşım kaldırıldı; eski bağlantı artık açılmaz");
+    } catch (err) {
+      if (err.response?.status === 401) logout("Oturumunuz kapandı, lütfen yeniden giriş yapın.");
+      else toast.error(errorText(err, "Paylaşım kaldırılamadı"));
+    }
+  };
+
   // Kayıtlı taslak (coupon verilirse) ya da açık kuponun o anki hali dışa aktarılır; açık kupon için hiçbir şey kaydedilmez.
   // resultDrawId verilirse açık kuponun o çekilişe göre sonucu (isabetler renkli) dışa aktarılır.
   const exportCoupon = async (format, coupon = null, resultDrawId = null) => {
@@ -156,7 +180,7 @@ export const CouponProvider = ({ children }) => {
   const value = useMemo(() => ({
     user, authReady, authenticate, logout,
     draft, drafts, open, setOpen, saving,
-    addColumns, removeColumn, setName, newDraft, saveDraft, openDraft, deleteDraft, exportCoupon,
+    addColumns, removeColumn, setName, newDraft, saveDraft, openDraft, deleteDraft, exportCoupon, shareDraft, unshareDraft,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [user, authReady, draft, drafts, open, saving]);
 

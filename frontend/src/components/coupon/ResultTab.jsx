@@ -6,10 +6,10 @@ import { useCoupon, columnKey } from "@/context/CouponContext";
 import ExportButtons from "@/components/coupon/ExportButtons";
 
 // Şans Topu ikramiye kategorileri (ana sayı isabeti + artı top isabeti)
-const WINNING = ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1"];
-const RANK = Object.fromEntries(WINNING.map((k, i) => [k, i]));
+export const WINNING = ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1"];
+export const RANK = Object.fromEntries(WINNING.map((k, i) => [k, i]));
 
-const fmtDay = (d) => (d ? d.split("-").reverse().join(".") : "Tarihsiz");
+export const fmtDay = (d) => (d ? d.split("-").reverse().join(".") : "Tarihsiz");
 
 export const evaluate = (col, draw) => {
   const drawn = new Set(draw.main_numbers);
@@ -20,7 +20,7 @@ export const evaluate = (col, draw) => {
 };
 
 // İsabet eden sayı dolu top, isabet etmeyen içi boş halka
-const Num = ({ n, hit, bonus }) => (hit ? <Ball n={n} bonus={bonus} size="xs" /> : (
+export const Num = ({ n, hit, bonus }) => (hit ? <Ball n={n} bonus={bonus} size="xs" /> : (
   <span className={`w-6 h-6 rounded-full inline-flex items-center justify-center font-mono font-bold text-[10px] tabular-nums shrink-0 border ${bonus ? "border-rose-500/70 text-rose-200/80" : "border-slate-600 text-slate-400"}`}>{n}</span>
 ));
 

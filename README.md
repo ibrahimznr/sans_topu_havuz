@@ -11,7 +11,7 @@
 - **Toplu ID Sorgu** ve **Geriye Dönük Test**.
 - **Kupon kutusu** (sağ alt, her sekmede): Toplu ID Sorgu, Örnek Tahminler ve Filtreleme sonuçlarından kolon seçip
   kupona ekleme (en fazla 20 kolon), hesaba taslak kaydetme, son çekilişe göre **Sonuç** (isabetler renkli),
-  kuponu ve sonucu PDF / PNG / JPG olarak dışa aktarma.
+  kuponu ve sonucu PDF / PNG / JPG olarak dışa aktarma, kayıtlı kuponu salt okunur bağlantıyla paylaşma.
 
 ## Yerelde çalıştırma (Windows, PowerShell)
 
@@ -48,6 +48,12 @@ yarn start
 - Dışa aktarma: `GET /api/coupons/{id}/export`, `POST /api/coupons/export` (kaydedilmemiş kupon),
   `POST /api/coupons/result-export` (son çekilişe göre sonuç); `?format=pdf|png|jpg`. Görseller Pillow ile çizilir,
   yazı tipi sistemden alınır (Windows: Segoe UI / Arial, Linux: DejaVu / Liberation).
+- Paylaşım: Taslaklarım'da **Bağlantı oluştur** kupona tahmin edilemez bir anahtar (`share_token`) verir; bağlantı
+  `/?kupon=<anahtar>`. Bağlantıyı açan herkes girişsiz yalnızca kupon adını, kolonları ve son çekilişe göre sonucu görür,
+  indirebilir; değiştiremez. Yanıtta sahibi, e-postası ya da kupon id'si yoktur. Sahibi kuponu güncellerse bağlantı güncel
+  hali gösterir; paylaşım kaldırılır ya da kupon silinirse bağlantı 404 olur, yeniden paylaşım yeni anahtar üretir.
+  Uçlar: `POST|DELETE /api/coupons/{id}/share` (sahibi), `GET /api/coupons/shared/{anahtar}` ve `.../export`,
+  `.../result-export` (girişsiz).
 
 ## Testler
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound } from "lucide-react";
+import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Share2, Copy, Check, Link2Off } from "lucide-react";
 import { toast } from "sonner";
-import { errorText } from "@/lib/api";
+import { errorText, shareUrl } from "@/lib/api";
 import { ComboBalls } from "@/components/Ball";
 import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
 import ResultTab from "@/components/coupon/ResultTab";
@@ -110,6 +110,78 @@ const DraftTab = ({ onNeedAuth }) => {
   );
 };
 
+const copyText = async (text) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Pano izni yoksa (http, eski tarayıcı) geçici alanla kopyala
+    const ta = Object.assign(document.createElement("textarea"), { value: text });
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  }
+};
+
+// Kayıtlı kuponun salt okunur paylaşım bağlantısı
+const ShareRow = ({ c }) => {
+  const { shareDraft, unshareDraft } = useCoupon();
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const url = c.share_token ? shareUrl(c.share_token) : null;
+
+  const copy = async (link) => {
+    if (await copyText(link)) {
+      setCopied(true);
+      toast.success("Paylaşım bağlantısı kopyalandı");
+      setTimeout(() => setCopied(false), 1800);
+    } else toast.error("Bağlantı kopyalanamadı; elle seçip kopyalayın");
+  };
+  const share = async () => {
+    setBusy(true);
+    const token = await shareDraft(c);
+    setBusy(false);
+    if (token) copy(shareUrl(token));
+  };
+  const unshare = async () => {
+    if (!window.confirm(`"${c.name}" paylaşımı kaldırılsın mı? Bağlantıyı alanlar kuponu artık göremez.`)) return;
+    setBusy(true);
+    await unshareDraft(c);
+    setBusy(false);
+  };
+
+  if (!url) {
+    return (
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-500">Paylaşılmadı</span>
+        <button type="button" data-testid={`coupon-share-${c.id}`} onClick={share} disabled={busy}
+          className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-700 bg-slate-900/70 text-[11px] font-semibold text-slate-300 hover:border-amber-500 hover:text-amber-300 disabled:opacity-40">
+          {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Share2 className="h-3 w-3" />}Bağlantı oluştur
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 space-y-1.5" data-testid={`coupon-shared-${c.id}`}>
+      <p className="text-[11px] text-emerald-300/90 flex items-center gap-1"><Share2 className="h-3 w-3" />Paylaşılıyor · bağlantıyı alan herkes görebilir, değiştiremez</p>
+      <div className="flex items-center gap-1">
+        <input readOnly value={url} onFocus={(e) => e.target.select()} data-testid={`coupon-share-url-${c.id}`}
+          className="flex-1 min-w-0 h-7 px-2 rounded-md border border-slate-700 bg-slate-950 text-[11px] font-mono text-slate-300" aria-label="Paylaşım bağlantısı" />
+        <button type="button" data-testid={`coupon-share-copy-${c.id}`} onClick={() => copy(url)} title="Bağlantıyı kopyala" aria-label="Bağlantıyı kopyala"
+          className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-700 text-slate-300 hover:border-amber-500 hover:text-amber-300">
+          {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+        </button>
+        <button type="button" data-testid={`coupon-unshare-${c.id}`} onClick={unshare} disabled={busy} title="Paylaşımı kaldır" aria-label="Paylaşımı kaldır"
+          className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-700 text-slate-400 hover:border-rose-500 hover:text-rose-400 disabled:opacity-40">
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2Off className="h-3.5 w-3.5" />}
+        </button>
+      </div>
+    </div>
+  );
+};
+
 const SavedTab = ({ onOpened }) => {
   const { drafts, draft, openDraft, deleteDraft } = useCoupon();
   if (!drafts.length) return <div className="flex-1 p-4"><div className="coupon-bubble coupon-bubble-in text-sm text-slate-300">Henüz kayıtlı taslak kuponunuz yok.</div></div>;
@@ -143,6 +215,7 @@ const SavedTab = ({ onOpened }) => {
             <span className="text-[11px] text-slate-500">İndir</span>
             <ExportButtons coupon={c} testId={`coupon-saved-export-${c.id}`} />
           </div>
+          <ShareRow c={c} />
         </div>
       ))}
     </div>

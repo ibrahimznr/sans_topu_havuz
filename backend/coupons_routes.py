@@ -1,6 +1,7 @@
 """Taslak kuponlar: yalnızca sahibine görünür. Kuponda havuz ID'si tutulmaz, yalnızca kolonların sayıları."""
 import asyncio
 import re
+import secrets
 import unicodedata
 import uuid
 from datetime import datetime, timezone
@@ -78,7 +79,44 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
     router = APIRouter(prefix="/api/coupons")
 
     def public(d: dict) -> dict:
-        return {k: d[k] for k in ("id", "name", "status", "columns", "created_at", "updated_at")}
+        out = {k: d[k] for k in ("id", "name", "status", "columns", "created_at", "updated_at")}
+        out["share_token"] = d.get("share_token")
+        return out
+
+    def shared_view(d: dict) -> dict:
+        # Bağlantıyı açan herkes görür: sahibi, kupon id'si, e-posta vb. yok; yalnızca ad ve kolon sayıları.
+        return {"name": d["name"], "status": d["status"], "columns": d["columns"], "updated_at": d["updated_at"]}
+
+    async def find_shared(token: str) -> dict:
+        d = await col.find_one({"share_token": token}, {"_id": 0}) if 16 <= len(token) <= 64 else None
+        if not d:
+            raise HTTPException(404, "Paylaşılan kupon bulunamadı ya da paylaşım kaldırıldı.")
+        return d
+
+    async def find_draw(draw_id: Optional[str]) -> dict:
+        proj = {"_id": 0, "draw_date": 1, "main_numbers": 1, "bonus_number": 1}
+        draw_doc = await db.draws.find_one({"id": draw_id}, proj) if draw_id else None
+        if not draw_doc:
+            draw_doc = await db.draws.find_one({}, proj, sort=[("draw_date", -1), ("created_at", -1)])
+        if not draw_doc:
+            raise HTTPException(400, "Henüz çekiliş girilmedi.")
+        return draw_doc
+
+    # ---- Salt okunur paylaşım (giriş gerektirmez) ----
+    @router.get("/shared/{token}")
+    async def get_shared(token: str):
+        return shared_view(await find_shared(token))
+
+    @router.get("/shared/{token}/export")
+    async def export_shared(token: str, format: ExportFormat = Query("pdf")):
+        d = await find_shared(token)
+        return await export_response(d["name"], d["columns"], format)
+
+    @router.get("/shared/{token}/result-export")
+    async def export_shared_result(token: str, format: ExportFormat = Query("pdf"),
+                                   draw_id: Optional[str] = Query(None, max_length=64)):
+        d = await find_shared(token)
+        return await export_response(d["name"], d["columns"], format, await find_draw(draw_id))
 
     def default_name() -> str:
         return "Taslak " + datetime.now().strftime("%d.%m.%Y %H:%M")
@@ -107,14 +145,29 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
     @router.post("/result-export")
     async def export_result(body: ResultExportIn, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):
         """Açık kuponun son çekilişe göre sonucunu (isabetler renkli) dışa aktarır; hiçbir şey saklanmaz."""
-        proj = {"_id": 0, "draw_date": 1, "main_numbers": 1, "bonus_number": 1}
-        draw_doc = await db.draws.find_one({"id": body.draw_id}, proj) if body.draw_id else None
-        if not draw_doc:
-            draw_doc = await db.draws.find_one({}, proj, sort=[("draw_date", -1), ("created_at", -1)])
-        if not draw_doc:
-            raise HTTPException(400, "Henüz çekiliş girilmedi.")
         return await export_response((body.name or "").strip() or default_name(),
-                                     [c.model_dump() for c in body.columns], format, draw_doc)
+                                     [c.model_dump() for c in body.columns], format, await find_draw(body.draw_id))
+
+    @router.post("/{coupon_id}/share")
+    async def share_coupon(coupon_id: str, u: dict = Depends(current_user)):
+        """Kayıtlı kupona salt okunur paylaşım bağlantısı (zaten varsa aynısı döner)."""
+        d = await col.find_one({"id": coupon_id, "user_id": u["id"]}, {"_id": 0, "share_token": 1})
+        if d is None:
+            raise HTTPException(404, "Kupon bulunamadı.")
+        token = d.get("share_token")
+        if not token:
+            token = secrets.token_urlsafe(24)
+            await col.update_one({"id": coupon_id, "user_id": u["id"]},
+                                 {"$set": {"share_token": token, "shared_at": datetime.now(timezone.utc).isoformat()}})
+        return {"share_token": token}
+
+    @router.delete("/{coupon_id}/share")
+    async def unshare_coupon(coupon_id: str, u: dict = Depends(current_user)):
+        """Paylaşımı kaldırır: eski bağlantı artık açılmaz."""
+        res = await col.update_one({"id": coupon_id, "user_id": u["id"]}, {"$unset": {"share_token": "", "shared_at": ""}})
+        if not res.matched_count:
+            raise HTTPException(404, "Kupon bulunamadı.")
+        return {"share_token": None}
 
     @router.get("/{coupon_id}/export")
     async def export_coupon(coupon_id: str, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):

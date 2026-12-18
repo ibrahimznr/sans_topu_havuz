@@ -3,6 +3,10 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/index.css";
 import App from "@/App";
+import SharedCouponPage from "@/components/coupon/SharedCouponPage";
+
+// ?kupon=<bağlantı> ile açılırsa yalnızca salt okunur paylaşılan kupon sayfası gösterilir
+const sharedToken = new URLSearchParams(window.location.search).get("kupon");
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -17,7 +21,7 @@ const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      {sharedToken ? <SharedCouponPage token={sharedToken} /> : <App />}
     </QueryClientProvider>
   </React.StrictMode>,
 );

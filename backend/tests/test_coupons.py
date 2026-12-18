@@ -145,3 +145,56 @@ def test_result_export(mongo):
         assert mongo.coupons.count_documents({"user_id": u["id"]}) == 0
     finally:
         requests.delete(f"{BASE}/api/draws/{d['id']}")
+
+
+def test_share_link_read_only(mongo):
+    """Paylaşım: sahibi bağlantı oluşturur; bağlantıyı bilen herkes girişsiz yalnızca okur; kaldırılınca 404."""
+    owner, other = new_user(mongo), new_user(mongo)
+    c = requests.post(COUPONS, headers=owner["h"], json={"name": "Paylaşılan", "columns": [COL]}).json()
+    assert c["share_token"] is None
+
+    # Başkası ve girişsiz kullanıcı paylaşım açamaz
+    assert requests.post(f"{COUPONS}/{c['id']}/share", headers=other["h"]).status_code == 404
+    assert requests.post(f"{COUPONS}/{c['id']}/share").status_code == 401
+
+    r = requests.post(f"{COUPONS}/{c['id']}/share", headers=owner["h"])
+    assert r.status_code == 200
+    token = r.json()["share_token"]
+    assert len(token) >= 24
+    assert requests.post(f"{COUPONS}/{c['id']}/share", headers=owner["h"]).json()["share_token"] == token  # aynı bağlantı
+    assert requests.get(COUPONS, headers=owner["h"]).json()[0]["share_token"] == token
+
+    # Girişsiz okuma: yalnızca ad, durum, kolonlar, tarih; sahibi / id yok
+    pub = requests.get(f"{COUPONS}/shared/{token}")
+    assert pub.status_code == 200
+    body = pub.json()
+    assert set(body) == {"name", "status", "columns", "updated_at"}
+    assert body["name"] == "Paylaşılan" and body["columns"] == [{"main_numbers": [5, 12, 23, 27, 34], "bonus_number": 8}]
+    assert owner["email"] not in pub.text and owner["id"] not in pub.text and c["id"] not in pub.text
+
+    # Salt okunur: paylaşım bağlantısıyla değiştirilemez / silinemez
+    assert requests.put(f"{COUPONS}/shared/{token}", json={"columns": [COL]}).status_code in (401, 404, 405)
+    assert requests.delete(f"{COUPONS}/shared/{token}").status_code in (401, 404, 405)
+
+    # Girişsiz dışa aktarma (kupon ve sonuç)
+    for path in ("export", "result-export"):
+        e = requests.get(f"{COUPONS}/shared/{token}/{path}", params={"format": "png"})
+        assert e.status_code in (200, 400), e.text  # 400: hiç çekiliş yoksa sonuç üretilemez
+        if path == "export":
+            assert e.status_code == 200 and e.content.startswith(MAGIC["png"])
+
+    # Sahibi güncelleyince bağlantı güncel hali gösterir
+    requests.put(f"{COUPONS}/{c['id']}", headers=owner["h"], json={"columns": [COL, {"main_numbers": [1, 2, 3, 4, 5], "bonus_number": 1}]})
+    assert len(requests.get(f"{COUPONS}/shared/{token}").json()["columns"]) == 2
+
+    # Başkası kaldıramaz; sahibi kaldırınca bağlantı ölür
+    assert requests.delete(f"{COUPONS}/{c['id']}/share", headers=other["h"]).status_code == 404
+    assert requests.delete(f"{COUPONS}/{c['id']}/share", headers=owner["h"]).status_code == 200
+    assert requests.get(f"{COUPONS}/shared/{token}").status_code == 404
+    assert requests.get(f"{COUPONS}/shared/{token}/export", params={"format": "pdf"}).status_code == 404
+
+    # Yeniden paylaşım yeni bağlantı üretir; kupon silinince bağlantı da ölür
+    token2 = requests.post(f"{COUPONS}/{c['id']}/share", headers=owner["h"]).json()["share_token"]
+    assert token2 != token
+    requests.delete(f"{COUPONS}/{c['id']}", headers=owner["h"])
+    assert requests.get(f"{COUPONS}/shared/{token2}").status_code == 404

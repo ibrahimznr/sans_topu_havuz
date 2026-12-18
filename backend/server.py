@@ -113,6 +113,7 @@ async def load_from_db():
     secret_key()  # SECRET_KEY yoksa açık bir hatayla dur
     await db.users.create_index("email", unique=True)
     await db.coupons.create_index([("user_id", 1), ("updated_at", -1)])
+    await db.coupons.create_index("share_token", unique=True, partialFilterExpression={"share_token": {"$type": "string"}})
     meta = await db.kombinasyon_meta.find_one({"_id": "meta"})
     if not meta:
         return

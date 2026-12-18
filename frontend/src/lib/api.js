@@ -23,6 +23,10 @@ export const authApi = withAuth(axios.create({ baseURL: `${process.env.REACT_APP
 
 export const couponApi = withAuth(axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/coupons` }));
 
+// Paylaşılan kupon: giriş gerektirmez, Authorization eklenmez
+export const sharedApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/coupons/shared` });
+export const shareUrl = (token) => `${window.location.origin}/?kupon=${encodeURIComponent(token)}`;
+
 export const errorText = (err, fallback) => {
   const d = err?.response?.data?.detail;
   if (Array.isArray(d)) return (d[0]?.msg || fallback).replace("Value error, ", "");
