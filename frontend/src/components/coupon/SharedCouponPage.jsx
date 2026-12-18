@@ -7,6 +7,8 @@ import { Ball } from "@/components/Ball";
 import { columnKey, EXPORT_FORMATS, fileStem } from "@/context/CouponContext";
 import { fmtDay, Num } from "@/components/coupon/ResultTab";
 import { gameOf, evaluateColumn, bestKey } from "@/lib/games";
+import { useTheme } from "@/lib/theme";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -41,6 +43,7 @@ const DownloadButtons = ({ token, name, draw, testId }) => {
 const SharedCouponPage = ({ token }) => {
   const [coupon, setCoupon] = useState(undefined); // undefined: yükleniyor, null: yok
   const [draw, setDraw] = useState(null);
+  const { theme, toggle: toggleTheme } = useTheme();
 
   useEffect(() => {
     document.title = "Paylaşılan Kupon · Kolon Havuzu";
@@ -58,19 +61,22 @@ const SharedCouponPage = ({ token }) => {
 
   return (
     <div className="app-bg min-h-screen text-slate-200">
-      <Toaster theme="dark" position="top-right" richColors />
+      <Toaster theme={theme} position="top-right" richColors />
       <header className="sticky top-0 z-30 glass border-b border-slate-800/80">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <a href="/" className="flex items-center gap-3 min-w-0">
-            <span className="p-2 rounded-lg bg-amber-500 text-slate-950 shrink-0"><Layers className="h-5 w-5" /></span>
+            <span className="p-2 rounded-lg bg-amber-500 text-ink shrink-0"><Layers className="h-5 w-5" /></span>
             <span className="min-w-0">
               <span className="block font-display font-black tracking-tight text-slate-50 truncate">Kolon Havuzu</span>
               <span className="block text-[11px] text-slate-400 truncate">Paylaşılan kupon</span>
             </span>
           </a>
+          <div className="flex items-center gap-2">
           <span data-testid="shared-readonly-badge" className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800/70 border border-slate-700 rounded-full px-3 py-1">
-            <Eye className="h-3.5 w-3.5" /> Salt okunur
+            <Eye className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Salt okunur</span>
           </span>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+          </div>
         </div>
       </header>
 
@@ -121,7 +127,7 @@ const SharedCouponPage = ({ token }) => {
                         {c.bonus_number != null && (draw ? <Num n={c.bonus_number} hit={r.bonusHit} bonus /> : <Ball n={c.bonus_number} bonus size="xs" />)}
                       </div>
                       {r && (
-                        <span className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded shrink-0 ${r.winning ? "bg-emerald-500 text-slate-950" : "text-slate-500"}`}>{r.key}</span>
+                        <span className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded shrink-0 ${r.winning ? "bg-emerald-500 text-ink" : "text-slate-500"}`}>{r.key}</span>
                       )}
                     </div>
                   );

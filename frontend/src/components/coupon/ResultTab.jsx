@@ -49,7 +49,7 @@ export const ResultRow = ({ c, r, i, draw, testPrefix = "coupon-result" }) => (
       {c.bonus_number != null && <><span className="w-1.5" /><Num n={c.bonus_number} hit={r.bonusHit} bonus /></>}
     </div>
     <span data-testid={`${testPrefix}-key-${i}`} title={r.winning ? "İkramiye kategorisi" : "İkramiye kategorisi değil"}
-      className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded shrink-0 ${r.winning ? "bg-emerald-500 text-slate-950" : "text-slate-500"}`}>
+      className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded shrink-0 ${r.winning ? "bg-emerald-500 text-ink" : "text-slate-500"}`}>
       {r.key}
     </span>
   </div>

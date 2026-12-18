@@ -17,6 +17,8 @@
   çekilişin havuzdaki birebir ID'si, kademe sayıları (C(6,k)·C(54,6−k)) ve 5 tutan 324 ID'nin listesi gösterilir;
   istatistikte artı top yerine en sık birlikte çıkan sayı çiftleri yer alır.
 - **Toplu ID Sorgu** ve **Geriye Dönük Test**.
+- **Tema:** sağ üstteki anahtarla koyu (varsayılan) ya da açık tema; seçim tarayıcıda saklanır. Renkler
+  `frontend/src/theme.css` değişkenlerinden gelir (açık temada slate ölçeği tersine döner).
 - **Kupon kutusu** (sağ alt, her sekmede): Toplu ID Sorgu, Örnek Tahminler ve Filtreleme sonuçlarından (Süper Loto
   sayfası dahil) kolon seçip kupona ekleme (en fazla 20 kolon; her oyunun ayrı açık kuponu, kutunun üstünde oyun seçici), hesaba taslak kaydetme, son çekilişe göre **Sonuç** (isabetler renkli),
   kuponu ve sonucu PDF / PNG / JPG olarak dışa aktarma, kayıtlı kuponu salt okunur bağlantıyla paylaşma.

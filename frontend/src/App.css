@@ -1,13 +1,13 @@
 @import url("https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800,900&display=swap");
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700;800&display=swap");
 
-body { font-family: "IBM Plex Sans", system-ui, sans-serif; background: #090d16; }
+body { font-family: "IBM Plex Sans", system-ui, sans-serif; background: rgb(var(--page)); }
 .font-display { font-family: "Cabinet Grotesk", "IBM Plex Sans", sans-serif; }
 .font-mono, code { font-family: "JetBrains Mono", Menlo, monospace; }
 ::selection { background: #f59e0b; color: #090d16; }
 
 .app-bg {
-  background-color: #090d16;
+  background-color: rgb(var(--page));
   background-image:
     radial-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px);
   background-size: 22px 22px;
@@ -83,6 +83,7 @@ select.field { appearance: none; background-image: linear-gradient(45deg, transp
 .ball-input-bonus { border-color: rgba(244, 63, 94, .5); }
 .ball-input-bonus:focus { border-color: #f43f5e; box-shadow: 0 0 0 3px rgba(244, 63, 94, .2); }
 input[type=date].field { color-scheme: dark; }
+html.light input[type=date].field { color-scheme: light; }
 
 .side { transition: width .25s cubic-bezier(.2,.7,.2,1), transform .28s cubic-bezier(.2,.7,.2,1); }
 .side-item { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .7rem .8rem; border-radius: 12px; color: #94a3b8; border: 1px solid transparent; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
@@ -104,3 +105,42 @@ input[type=date].field { color-scheme: dark; }
 
 /* Sayfa içi kaydırma alanları (liste kutuları vb.): ince ve koyu */
 .app-bg .overflow-y-auto, .app-bg .overflow-x-auto { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+
+/* ---------- Açık tema: sabit renkli kuralların karşılıkları ---------- */
+html.light ::selection { background: #fcd34d; color: #0b0f19; }
+html.light .app-bg { background-image: radial-gradient(rgba(100, 116, 139, 0.14) 1px, transparent 1px); }
+html.light .glass { background: rgba(255, 255, 255, 0.78); }
+html.light .panel {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 36px -26px rgba(15, 23, 42, 0.28);
+}
+html.light .btn-primary:hover:not(:disabled) { background: #fbbf24; }
+html.light .btn-ghost { background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
+html.light .btn-ghost:hover:not(:disabled) { border-color: #f59e0b; color: #92400e; }
+html.light .btn-danger { background: rgba(239, 68, 68, 0.08); color: #b91c1c; border-color: rgba(239, 68, 68, 0.4); }
+html.light .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.15); }
+html.light .field { background: #ffffff; border-color: #cbd5e1; color: #0f172a; }
+html.light select.field { background-image: linear-gradient(45deg, transparent 50%, #64748b 50%), linear-gradient(135deg, #64748b 50%, transparent 50%); }
+html.light .ball-main { box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.35) inset, 0 3px 8px -3px rgba(37, 99, 235, 0.5); }
+html.light .ball-bonus { box-shadow: 0 0 0 1px rgba(253, 164, 175, 0.35) inset, 0 3px 8px -3px rgba(225, 29, 72, 0.5); }
+html.light .pick { background: #ffffff; border-color: #cbd5e1; color: #334155; }
+html.light .pick-main:hover:not(:disabled) { color: #1d4ed8; }
+html.light .pick-bonus:hover:not(:disabled) { color: #be123c; }
+html.light .pick-main.is-on, html.light .pick-bonus.is-on { color: #fff; box-shadow: 0 4px 12px -4px rgba(37, 99, 235, 0.45); }
+html.light .pick-bonus.is-on { box-shadow: 0 4px 12px -4px rgba(225, 29, 72, 0.45); }
+html.light .choice { background: #ffffff; border-color: #cbd5e1; }
+html.light .choice:hover { border-color: #94a3b8; }
+html.light .choice.is-on { border-color: #f59e0b; background: rgba(245, 158, 11, .08); }
+html.light .choice-dot { border-color: #94a3b8; }
+html.light .choice.is-on .choice-dot { box-shadow: inset 0 0 0 3px #ffffff, inset 0 0 0 7px #f59e0b; }
+html.light .id-chip { background: #ffffff; border-color: #e2e8f0; color: #334155; }
+html.light .id-chip:hover { border-color: #f59e0b; color: #92400e; background: rgba(245, 158, 11, .08); }
+html.light .side-item { color: #475569; }
+html.light .side-item:hover { background: #eef2f7; color: #0f172a; }
+html.light .side-item.is-on { background: rgba(245, 158, 11, .14); color: #92400e; border-color: rgba(245, 158, 11, .45); }
+html.light .coupon-bubble { border-color: #e2e8f0; }
+html.light .coupon-bubble-in { background: #f1f5f9; }
+html.light .coupon-bubble-out { background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.35); }
+html.light .side nav, html.light .app-bg .overflow-y-auto, html.light .app-bg .overflow-x-auto { scrollbar-color: #cbd5e1 transparent; }
+html.light .side nav::-webkit-scrollbar-thumb { background: #cbd5e1; }

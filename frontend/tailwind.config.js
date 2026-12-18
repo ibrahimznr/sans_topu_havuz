@@ -1,4 +1,16 @@
 /** @type {import('tailwindcss').Config} */
+const palette = require("tailwindcss/colors");
+
+// Tema renkleri CSS değişkeninden gelir (src/theme.css): açık temada slate ölçeği tersine döner,
+// vurgu renklerinin açık tonları koyulaşır. Böylece bileşenlerdeki sınıflar iki temada da çalışır.
+const themed = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+const SLATE = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+const ACCENT_SHADES = [100, 200, 300, 400];
+const accent = (name) => ({
+  ...palette[name],
+  ...Object.fromEntries(ACCENT_SHADES.map((n) => [n, themed(`${name}-${n}`)])),
+});
+
 module.exports = {
     // `overline` is a Tailwind utility; without this an app's own eyebrow-label class draws a line above the text.
     blocklist: ["overline"],
@@ -15,6 +27,16 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
+        slate: Object.fromEntries(SLATE.map((n) => [n, themed(`slate-${n}`)])),
+        amber: accent("amber"),
+        emerald: accent("emerald"),
+        rose: accent("rose"),
+        red: accent("red"),
+        blue: accent("blue"),
+        // her iki temada koyu kalan yazı (amber/yeşil düğmelerin üstünde)
+        ink: "#0b0f19",
+        page: themed("page"), // sayfa zemini
+        dock: themed("dock"), // kupon kutusu zemini
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

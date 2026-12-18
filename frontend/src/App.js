@@ -3,6 +3,7 @@ import "@/App.css";
 import { Toaster, toast } from "sonner";
 import api from "@/lib/api";
 import Header from "@/components/Header";
+import { useTheme } from "@/lib/theme";
 import Sidebar, { TABS } from "@/components/Sidebar";
 import ComingSoonPage from "@/components/ComingSoonPage";
 import Hero from "@/components/Hero";
@@ -21,6 +22,7 @@ import { CouponProvider } from "@/context/CouponContext";
 const EMPTY = { total_combinations: 0, unique_five_combos: 0, generated_at: null };
 
 function App() {
+  const { theme, toggle: toggleTheme } = useTheme();
   const [stats, setStats] = useState(EMPTY);
   const [generating, setGenerating] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -75,10 +77,10 @@ function App() {
   return (
     <CouponProvider>
     <div className="app-bg min-h-screen text-slate-200 flex">
-      <Toaster theme="dark" position="top-right" richColors />
+      <Toaster theme={theme} position="top-right" richColors />
       <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex-1 min-w-0">
-      <Header total={total} onClear={clear} clearing={clearing} tab={tab} onMenu={() => setMenuOpen(true)} />
+      <Header total={total} onClear={clear} clearing={clearing} tab={tab} onMenu={() => setMenuOpen(true)} theme={theme} onToggleTheme={toggleTheme} />
       {TABS.find((t) => t.id === tab)?.soon ? <ComingSoonPage key={tab} tab={TABS.find((t) => t.id === tab)} /> : tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : tab === "superloto" ? <SuperLotoPage /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
         <Hero stats={stats} onGenerate={generate} generating={generating} />

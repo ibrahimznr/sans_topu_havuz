@@ -1,7 +1,8 @@
 import { Trash2, Loader2, Menu } from "lucide-react";
 import { TABS } from "@/components/Sidebar";
+import ThemeToggle from "@/components/ThemeToggle";
 
-const Header = ({ total, onClear, clearing, tab, onMenu }) => {
+const Header = ({ total, onClear, clearing, tab, onMenu, theme, onToggleTheme }) => {
   const current = TABS.find((t) => t.id === tab);
   return (
     <header data-testid="app-header" className="sticky top-0 z-30 glass border-b border-slate-800/80">
@@ -29,6 +30,7 @@ const Header = ({ total, onClear, clearing, tab, onMenu }) => {
               <span className="hidden xl:inline">Önbelleği Temizle</span>
             </button>
           )}
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         </div>
       </div>
     </header>

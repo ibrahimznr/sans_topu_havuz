@@ -55,7 +55,7 @@ const DrawEntry = ({ game, onAdded }) => {
   return (
     <Panel testId="draw-entry-section" title={`${game.label} Çekiliş Sonucu Gir`} desc={`Tarih, ${game.rule}`} icon={PlusCircle} action={toggle} delay={60}>
       {bulk ? <BulkEntry game={game} onAdded={onAdded} /> : (
-        <form onSubmit={submit} className="flex flex-col lg:flex-row lg:items-end gap-4">
+        <form onSubmit={submit} className="flex flex-col lg:flex-row lg:flex-wrap lg:items-end gap-4">
           <label className="flex flex-col gap-2"><Label>Tarih</Label>
             <input data-testid="draw-date-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="field" />
           </label>

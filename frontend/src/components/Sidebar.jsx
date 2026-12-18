@@ -94,7 +94,7 @@ const Sidebar = ({ tab, onTab, collapsed, onToggle, mobileOpen, onClose }) => (
         ${collapsed ? "md:w-[76px]" : "md:w-64"} w-72 ${mobileOpen ? "translate-x-0" : "-translate-x-full"} md:translate-x-0`}
     >
       <div className={`h-16 flex items-center gap-3 px-4 border-b border-slate-800/80 ${collapsed ? "md:justify-center" : ""}`}>
-        <div className="p-2 rounded-lg bg-amber-500 text-slate-950 shrink-0"><Layers className="h-5 w-5" /></div>
+        <div className="p-2 rounded-lg bg-amber-500 text-ink shrink-0"><Layers className="h-5 w-5" /></div>
         <div className={`min-w-0 flex-1 ${collapsed ? "md:hidden" : ""}`}>
           <p data-testid="app-title" className="font-display font-black tracking-tight text-slate-50 truncate">Kolon Havuzu</p>
           <p className="text-[11px] text-slate-400 truncate">Şans oyunları analizi</p>

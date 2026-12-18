@@ -40,7 +40,7 @@ const AuthForm = ({ onDone, onCancel }) => {
       <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-900/70 border border-slate-800 text-xs font-semibold">
         {[["login", "Giriş Yap"], ["register", "Kayıt Ol"]].map(([m, t]) => (
           <button key={m} type="button" data-testid={`coupon-auth-mode-${m}`} onClick={() => setMode(m)}
-            className={`py-1.5 rounded-md transition-colors ${mode === m ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-slate-200"}`}>{t}</button>
+            className={`py-1.5 rounded-md transition-colors ${mode === m ? "bg-amber-500 text-ink" : "text-slate-400 hover:text-slate-200"}`}>{t}</button>
         ))}
       </div>
       {mode === "register" && (
@@ -69,9 +69,9 @@ const GameBar = () => {
         const on = game === id;
         return (
           <button key={id} type="button" data-testid={`coupon-game-${id}`} onClick={() => setGame(id)} aria-pressed={on}
-            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md transition-colors ${on ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-slate-200"}`}>
+            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md transition-colors ${on ? "bg-amber-500 text-ink" : "text-slate-400 hover:text-slate-200"}`}>
             <g.icon className="h-3.5 w-3.5" />{g.short}
-            <span className={`font-mono ${on ? "text-slate-900/70" : "text-slate-500"}`}>{coupons[id].columns.length}</span>
+            <span className={`font-mono ${on ? "text-ink/70" : "text-slate-500"}`}>{coupons[id].columns.length}</span>
           </button>
         );
       })}
@@ -262,9 +262,9 @@ const CouponDock = () => {
     <>
       {open && (
         <section data-testid="coupon-dock" role="dialog" aria-label="Kupon"
-          className="coupon-dock fixed z-50 inset-x-2 bottom-2 sm:inset-x-auto sm:right-6 sm:bottom-24 sm:w-[23rem] max-h-[80vh] sm:max-h-[min(36rem,calc(100vh-8rem))] flex flex-col rounded-2xl border border-slate-700/80 bg-[#0d1322] shadow-2xl shadow-black/60 overflow-hidden">
+          className="coupon-dock fixed z-50 inset-x-2 bottom-2 sm:inset-x-auto sm:right-6 sm:bottom-24 sm:w-[23rem] max-h-[80vh] sm:max-h-[min(36rem,calc(100vh-8rem))] flex flex-col rounded-2xl border border-slate-700/80 bg-dock shadow-2xl shadow-black/60 overflow-hidden">
           <header className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-amber-500/15 to-transparent border-b border-slate-800">
-            <div className="h-9 w-9 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center shrink-0"><Ticket className="h-4 w-4" /></div>
+            <div className="h-9 w-9 rounded-full bg-amber-500 text-ink flex items-center justify-center shrink-0"><Ticket className="h-4 w-4" /></div>
             <div className="flex-1 min-w-0">
               <p className="font-display font-bold text-slate-50 leading-tight">Kuponum</p>
               <p className="text-[11px] text-slate-400 truncate" data-testid="coupon-user">
@@ -304,10 +304,10 @@ const CouponDock = () => {
       )}
 
       <button data-testid="coupon-dock-toggle" onClick={() => setOpen(!open)} aria-label={open ? "Kuponu kapat" : "Kuponu aç"}
-        className={`fixed z-50 right-4 bottom-4 sm:right-6 sm:bottom-6 h-14 w-14 rounded-full bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/25 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 ${open ? "max-sm:hidden" : ""}`}>
+        className={`fixed z-50 right-4 bottom-4 sm:right-6 sm:bottom-6 h-14 w-14 rounded-full bg-amber-500 text-ink shadow-lg shadow-amber-500/25 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 ${open ? "max-sm:hidden" : ""}`}>
         {open ? <X className="h-6 w-6" /> : <Ticket className="h-6 w-6" />}
         {!open && totalCols > 0 && (
-          <span data-testid="coupon-badge" className="absolute -top-1 -right-1 min-w-[1.4rem] h-[1.4rem] px-1 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center ring-2 ring-[#0b0f19]">{totalCols}</span>
+          <span data-testid="coupon-badge" className="absolute -top-1 -right-1 min-w-[1.4rem] h-[1.4rem] px-1 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center ring-2 ring-page">{totalCols}</span>
         )}
       </button>
     </>
