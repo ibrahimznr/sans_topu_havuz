@@ -1,14 +1,56 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Sparkles, Loader2, Database, Layers, Search, RotateCcw, ListFilter, Filter, Shuffle, Target, RefreshCw,
-  AlertCircle, FileSpreadsheet, Info, Trash2, CheckCircle2, XCircle,
+  AlertCircle, FileSpreadsheet, Info, Trash2, CheckCircle2, XCircle, Ticket,
 } from "lucide-react";
 import { superLotoApi as api, fmt, downloadBlob } from "@/lib/api";
 import { Panel, Label } from "@/components/Panel";
 import { ComboBalls } from "@/components/Ball";
 import NumberGrid from "@/components/NumberGrid";
 import ComboTable from "@/components/ComboTable";
+import { useCoupon, toColumn } from "@/context/CouponContext";
+
+// Tabloda seçilen satırları Süper Loto kuponuna ekler (kupona yalnızca sayılar gider, ID gitmez)
+const useCouponSelection = (rows) => {
+  const [selected, setSelected] = useState(() => new Set());
+  const { addColumns } = useCoupon();
+  useEffect(() => { setSelected(new Set()); }, [rows]);
+  const toggle = (idx) => setSelected((sel) => {
+    const next = new Set(sel);
+    next.has(idx) ? next.delete(idx) : next.add(idx);
+    return next;
+  });
+  const toggleAll = () => setSelected((sel) => (rows.every((r) => sel.has(r.index)) ? new Set() : new Set(rows.map((r) => r.index))));
+  const add = () => {
+    const cols = rows.filter((r) => selected.has(r.index)).map((r) => toColumn(r.numbers));
+    if (addColumns(cols, "superloto")) setSelected(new Set());
+  };
+  return { selected, toggle, toggleAll, add };
+};
+
+const AddButton = ({ sel, testId }) => (
+  <button data-testid={testId} onClick={sel.add} disabled={!sel.selected.size} className="btn btn-primary">
+    <Ticket className="h-4 w-4" /> Kupona Ekle{sel.selected.size ? ` (${sel.selected.size})` : ""}
+  </button>
+);
+
+const FilterResults = ({ result }) => {
+  const rows = useMemo(() => (result.found ? result.results : []), [result]);
+  const sel = useCouponSelection(rows);
+  return (
+    <Panel testId="sl-filter-results" title="Filtrelenen Kombinasyonlar" icon={result.found ? CheckCircle2 : XCircle}
+      action={(
+        <div className="flex flex-wrap items-center gap-2">
+          {result.found && <AddButton sel={sel} testId="sl-filter-add-coupon" />}
+          <span className="font-mono text-sm text-slate-300 bg-slate-800/70 border border-slate-700 rounded-full px-3 py-1">{fmt(result.total_found)} sonuç</span>
+        </div>
+      )}>
+      <p data-testid="sl-filter-message" className={`text-sm mb-4 ${result.found ? "text-emerald-300" : "text-rose-300"}`}>{result.message}</p>
+      {result.found && <ComboTable rows={rows} testId="sl-filter-table" rowPrefix="sl-filter" selected={sel.selected} onToggle={sel.toggle} onToggleAll={sel.toggleAll} />}
+    </Panel>
+  );
+};
 
 // Süper Loto: 1–60 arasından 6 sayı, artı top yok. Çalışma prensibi Şans Topu sayfasıyla aynı.
 const TOTAL = 50063860;
@@ -164,13 +206,7 @@ const FilterPanel = ({ total, resetKey }) => {
           </div>
         </div>
       </Panel>
-      {result && (
-        <Panel testId="sl-filter-results" title="Filtrelenen Kombinasyonlar" icon={result.found ? CheckCircle2 : XCircle}
-          action={<span className="font-mono text-sm text-slate-300 bg-slate-800/70 border border-slate-700 rounded-full px-3 py-1">{fmt(result.total_found)} sonuç</span>}>
-          <p data-testid="sl-filter-message" className={`text-sm mb-4 ${result.found ? "text-emerald-300" : "text-rose-300"}`}>{result.message}</p>
-          {result.found && <ComboTable rows={result.results} testId="sl-filter-table" rowPrefix="sl-filter" />}
-        </Panel>
-      )}
+      {result && <FilterResults result={result} />}
     </>
   );
 };
@@ -178,6 +214,7 @@ const FilterPanel = ({ total, resetKey }) => {
 const Samples = ({ total, resetKey }) => {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
+  const sel = useCouponSelection(rows);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -195,7 +232,12 @@ const Samples = ({ total, resetKey }) => {
 
   return (
     <Panel testId="sl-samples" title="Örnek Tahminler" desc="Üretilen havuzdan rastgele seçilmiş 5 kolon" icon={Target} delay={200}
-      action={<button data-testid="sl-samples-refresh" onClick={load} disabled={loading || !total} className="btn btn-ghost"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Yeni 5 Kolon</button>}>
+      action={(
+        <div className="flex flex-wrap gap-2">
+          <AddButton sel={sel} testId="sl-samples-add-coupon" />
+          <button data-testid="sl-samples-refresh" onClick={load} disabled={loading || !total} className="btn btn-ghost"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Yeni 5 Kolon</button>
+        </div>
+      )}>
       {!total ? (
         <div data-testid="sl-samples-empty" className="text-center py-12 text-slate-500">
           <AlertCircle className="h-10 w-10 mx-auto mb-3 text-slate-700" />
@@ -205,7 +247,7 @@ const Samples = ({ total, resetKey }) => {
       ) : loading && !rows.length ? (
         <div className="flex justify-center py-12"><Loader2 className="h-7 w-7 animate-spin text-amber-400" /></div>
       ) : (
-        <ComboTable rows={rows} testId="sl-samples-table" rowPrefix="sl-sample" />
+        <ComboTable rows={rows} testId="sl-samples-table" rowPrefix="sl-sample" selected={sel.selected} onToggle={sel.toggle} onToggleAll={sel.toggleAll} />
       )}
     </Panel>
   );

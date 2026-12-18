@@ -64,9 +64,13 @@ def _ball(draw, cx, cy, n, color, size=BALL, outline=False):
         _center_text(draw, cx, cy + 1, str(n), fnt, WHITE)
 
 
-def _header(draw, name: str, total: int, page: Optional[str]):
+def _title(game: str) -> str:
+    return "Süper Loto" if game == "superloto" else "Şans Topu"
+
+
+def _header(draw, name: str, total: int, page: Optional[str], game: str = "sanstopu"):
     draw.rectangle((0, 0, W, 14), fill=AMBER)
-    draw.text((MARGIN, 64), "Şans Topu Kuponu", font=font("bold", 50), fill=INK)
+    draw.text((MARGIN, 64), f"{_title(game)} Kuponu", font=font("bold", 50), fill=INK)
     # "TASLAK" rozeti
     badge_font = font("bold", 22)
     bw = draw.textlength("TASLAK", font=badge_font) + 36
@@ -82,8 +86,11 @@ def _header(draw, name: str, total: int, page: Optional[str]):
 
     y = HEADER_H - 40
     draw.text((MARGIN + 8, y), "#", font=font("bold", 20), fill=MUTED)
-    draw.text((MARGIN + 90, y), "ANA SAYILAR", font=font("bold", 20), fill=MUTED)
-    draw.text((MARGIN + 90 + 5 * (BALL + 18) + 50, y), "ARTI", font=font("bold", 20), fill=MUTED)
+    if game == "superloto":
+        draw.text((MARGIN + 90, y), "SAYILAR", font=font("bold", 20), fill=MUTED)
+    else:
+        draw.text((MARGIN + 90, y), "ANA SAYILAR", font=font("bold", 20), fill=MUTED)
+        draw.text((MARGIN + 90 + 5 * (BALL + 18) + 50, y), "ARTI", font=font("bold", 20), fill=MUTED)
     draw.text((W - MARGIN - 260, y), "KOLON", font=font("bold", 20), fill=MUTED)
     draw.line((MARGIN, HEADER_H - 8, W - MARGIN, HEADER_H - 8), fill=LINE, width=2)
 
@@ -99,9 +106,11 @@ def _rows(draw, columns: List[dict], start_no: int, top: int):
         for n in c["main_numbers"]:
             _ball(draw, x, cy, n, BLUE)
             x += BALL + 18
-        _center_text(draw, x - 8, cy, "+", font("bold", 30), MUTED)
-        _ball(draw, x + 42, cy, c["bonus_number"], RED)
-        text = f"{','.join(map(str, c['main_numbers']))}+{c['bonus_number']}"
+        text = ",".join(map(str, c["main_numbers"]))
+        if c.get("bonus_number") is not None:
+            _center_text(draw, x - 8, cy, "+", font("bold", 30), MUTED)
+            _ball(draw, x + 42, cy, c["bonus_number"], RED)
+            text += f"+{c['bonus_number']}"
         draw.text((W - MARGIN - 260, cy), text, font=font("regular", 24), fill=INK, anchor="lm")
         draw.line((MARGIN, y0 + ROW_H, W - MARGIN, y0 + ROW_H), fill=LINE, width=1)
 
@@ -113,26 +122,26 @@ def _footer(draw, height: int):
 
 
 def render_page(name: str, columns: List[dict], total: int, start_no: int = 1,
-                page: Optional[str] = None, fixed_height: Optional[int] = None) -> Image.Image:
+                page: Optional[str] = None, fixed_height: Optional[int] = None, game: str = "sanstopu") -> Image.Image:
     height = fixed_height or HEADER_H + len(columns) * ROW_H + FOOTER_H + 20
     img = Image.new("RGB", (W, height), WHITE)
     draw = ImageDraw.Draw(img)
-    _header(draw, name, total, page)
+    _header(draw, name, total, page, game)
     _rows(draw, columns, start_no, HEADER_H)
     _footer(draw, height)
     return img
 
 
-def render(name: str, columns: List[dict], fmt: str) -> bytes:
+def render(name: str, columns: List[dict], fmt: str, game: str = "sanstopu") -> bytes:
     out = io.BytesIO()
     if fmt == "pdf":
         chunks = [columns[i:i + ROWS_PER_PDF_PAGE] for i in range(0, len(columns), ROWS_PER_PDF_PAGE)] or [[]]
         pages = [render_page(name, ch, len(columns), 1 + k * ROWS_PER_PDF_PAGE,
-                             f"{k + 1}/{len(chunks)}" if len(chunks) > 1 else None, A4_H)
+                             f"{k + 1}/{len(chunks)}" if len(chunks) > 1 else None, A4_H, game)
                  for k, ch in enumerate(chunks)]
         pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name)
     else:
-        img = render_page(name, columns, len(columns))
+        img = render_page(name, columns, len(columns), game=game)
         if fmt == "png":
             img.save(out, "PNG", optimize=True)
         else:
@@ -144,6 +153,7 @@ def render(name: str, columns: List[dict], fmt: str) -> bytes:
 # Sonuç (son çekilişe göre isabetler)
 # ---------------------------------------------------------------------------
 WINNING = ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1"]
+SL_WINNING = ["6", "5", "4", "3"]  # Süper Loto: 6, 5, 4 ve 3 bilen
 GREEN = (22, 163, 74)
 GREEN_SOFT = (240, 253, 244)
 RING = (148, 163, 184)
@@ -154,9 +164,11 @@ R_BALL = 44
 R_ROWS_PER_PAGE = (A4_H - R_HEADER_H - FOOTER_H) // R_ROW_H
 
 
-def evaluate(col: dict, draw_doc: dict) -> dict:
+def evaluate(col: dict, draw_doc: dict, game: str = "sanstopu") -> dict:
     drawn = set(draw_doc["main_numbers"])
     hits = sum(1 for n in col["main_numbers"] if n in drawn)
+    if game == "superloto":
+        return {"hits": hits, "bonus_hit": False, "key": str(hits), "winning": str(hits) in SL_WINNING}
     bonus_hit = col["bonus_number"] == draw_doc["bonus_number"]
     key = f"{hits}+{1 if bonus_hit else 0}"
     return {"hits": hits, "bonus_hit": bonus_hit, "key": key, "winning": key in WINNING}
@@ -166,9 +178,9 @@ def _fmt_day(d: Optional[str]) -> str:
     return ".".join(reversed(d.split("-"))) if d else "Tarihsiz"
 
 
-def _result_header(draw, name, columns, draw_doc, results, page):
+def _result_header(draw, name, columns, draw_doc, results, page, game="sanstopu"):
     draw.rectangle((0, 0, W, 14), fill=AMBER)
-    draw.text((MARGIN, 64), "Şans Topu Kupon Sonucu", font=font("bold", 46), fill=INK)
+    draw.text((MARGIN, 64), f"{_title(game)} Kupon Sonucu", font=font("bold", 46), fill=INK)
     title = name if len(name) <= 60 else name[:57] + "…"
     draw.text((MARGIN, 136), title, font=font("bold", 30), fill=INK)
     meta = f"{len(columns)} kolon  ·  Dışa aktarma: {datetime.now().strftime('%d.%m.%Y %H:%M')}"
@@ -185,13 +197,17 @@ def _result_header(draw, name, columns, draw_doc, results, page):
     for n in draw_doc["main_numbers"]:
         _ball(draw, x, cy, n, BLUE)
         x += BALL + 16
-    _center_text(draw, x - 6, cy, "+", font("bold", 30), MUTED)
-    _ball(draw, x + 40, cy, draw_doc["bonus_number"], RED)
+    if game != "superloto":
+        _center_text(draw, x - 6, cy, "+", font("bold", 30), MUTED)
+        _ball(draw, x + 40, cy, draw_doc["bonus_number"], RED)
 
     # Özet
     winners = [r for r in results if r["winning"]]
+    order = SL_WINNING if game == "superloto" else WINNING
     if winners:
-        best = sorted((r["key"] for r in winners), key=WINNING.index)[0]
+        best = sorted((r["key"] for r in winners), key=order.index)[0]
+        if game == "superloto":
+            best = f"{best} bilen"
         text, color = f"{len(winners)} kolon ikramiye kategorisinde  ·  en iyi {best}", GREEN
     else:
         text, color = "Bu kuponda ikramiye kategorisine giren kolon yok.", MUTED
@@ -217,8 +233,9 @@ def _result_rows(draw, columns, results, draw_doc, start_no, top):
             hit = n in drawn
             _ball(draw, x, cy, n, BLUE if hit else RING, R_BALL, outline=not hit)
             x += R_BALL + 14
-        x += 20
-        _ball(draw, x, cy, c["bonus_number"], RED if r["bonus_hit"] else RING_RED, R_BALL, outline=not r["bonus_hit"])
+        if c.get("bonus_number") is not None:
+            x += 20
+            _ball(draw, x, cy, c["bonus_number"], RED if r["bonus_hit"] else RING_RED, R_BALL, outline=not r["bonus_hit"])
         bx = W - MARGIN - 150
         if r["winning"]:
             draw.rounded_rectangle((bx, cy - 18, bx + 76, cy + 18), radius=8, fill=GREEN)
@@ -228,37 +245,39 @@ def _result_rows(draw, columns, results, draw_doc, start_no, top):
         draw.line((MARGIN, y0 + R_ROW_H, W - MARGIN, y0 + R_ROW_H), fill=LINE, width=1)
 
 
-def _result_footer(draw, height):
+def _result_footer(draw, height, game="sanstopu"):
     y = height - FOOTER_H + 30
     draw.line((MARGIN, y - 16, W - MARGIN, y - 16), fill=LINE, width=2)
     draw.text((MARGIN, y), "Dolu toplar son çekilişte çıkan sayılardır; halka olanlar isabet etmemiştir.",
               font=font("regular", 20), fill=MUTED)
-    draw.text((MARGIN, y + 30), "Yeşil: ikramiye kategorisi (5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1). Taslaktır; resmî sonuç değildir.",
+    cats = "6, 5, 4 ve 3 bilen" if game == "superloto" else "5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1"
+    draw.text((MARGIN, y + 30), f"Yeşil: ikramiye kategorisi ({cats}). Taslaktır; resmî sonuç değildir.",
               font=font("regular", 20), fill=MUTED)
 
 
-def render_result_page(name, columns, results, draw_doc, start_no=1, page=None, fixed_height=None, all_results=None):
+def render_result_page(name, columns, results, draw_doc, start_no=1, page=None, fixed_height=None, all_results=None,
+                       game="sanstopu"):
     height = fixed_height or R_HEADER_H + len(columns) * R_ROW_H + FOOTER_H + 20
     img = Image.new("RGB", (W, height), WHITE)
     draw = ImageDraw.Draw(img)
-    _result_header(draw, name, all_results["columns"], draw_doc, all_results["results"], page)
+    _result_header(draw, name, all_results["columns"], draw_doc, all_results["results"], page, game)
     _result_rows(draw, columns, results, draw_doc, start_no, R_HEADER_H)
-    _result_footer(draw, height)
+    _result_footer(draw, height, game)
     return img
 
 
-def render_result(name: str, columns: List[dict], draw_doc: dict, fmt: str) -> bytes:
-    results = [evaluate(c, draw_doc) for c in columns]
+def render_result(name: str, columns: List[dict], draw_doc: dict, fmt: str, game: str = "sanstopu") -> bytes:
+    results = [evaluate(c, draw_doc, game) for c in columns]
     everything = {"columns": columns, "results": results}
     out = io.BytesIO()
     if fmt == "pdf":
         n = R_ROWS_PER_PAGE
         idx = [(i, min(i + n, len(columns))) for i in range(0, len(columns), n)] or [(0, 0)]
         pages = [render_result_page(name, columns[a:b], results[a:b], draw_doc, a + 1,
-                                    f"{k + 1}/{len(idx)}" if len(idx) > 1 else None, A4_H, everything)
+                                    f"{k + 1}/{len(idx)}" if len(idx) > 1 else None, A4_H, everything, game)
                  for k, (a, b) in enumerate(idx)]
         pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name)
     else:
-        img = render_result_page(name, columns, results, draw_doc, all_results=everything)
+        img = render_result_page(name, columns, results, draw_doc, all_results=everything, game=game)
         img.save(out, "PNG" if fmt == "png" else "JPEG", **({"optimize": True} if fmt == "png" else {"quality": 92, "optimize": True}))
     return out.getvalue()

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Upload, Loader2, FileSpreadsheet, Download } from "lucide-react";
 import { toast } from "sonner";
-import { drawApi, downloadBlob } from "@/lib/api";
+import { downloadBlob } from "@/lib/api";
 import { Label } from "@/components/Panel";
 
 const apiError = async (err, fallback) => {
@@ -13,7 +13,8 @@ const apiError = async (err, fallback) => {
   return Array.isArray(detail) ? detail[0]?.msg : detail || fallback;
 };
 
-const BulkEntry = ({ onAdded }) => {
+const BulkEntry = ({ game, onAdded }) => {
+  const drawApi = game.drawApi;
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -49,7 +50,7 @@ const BulkEntry = ({ onAdded }) => {
     setTemplateLoading(true);
     try {
       const { data } = await drawApi.get("/import-template", { responseType: "blob" });
-      downloadBlob(data, "cekilis_sablonu.xlsx");
+      downloadBlob(data, game.templateFile);
     } catch (err) {
       toast.error(await apiError(err, "Şablon indirilemedi"));
     } finally {
@@ -83,7 +84,7 @@ const BulkEntry = ({ onAdded }) => {
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-100">Excel ile toplu yükle</p>
             <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Şablonu indirin, her satıra bir çekiliş yazın (Tarih, Sayı 1–5, Artı Top) ve dosyayı yükleyin.
+              {game.label} şablonunu indirin, her satıra bir çekiliş yazın ({game.excelColumns}) ve dosyayı yükleyin.
               Uygulamanın dışa aktardığı Excel de yüklenebilir.
             </p>
           </div>
@@ -103,7 +104,7 @@ const BulkEntry = ({ onAdded }) => {
       <div className="space-y-3">
         <Label>Ya da metin olarak yapıştırın</Label>
         <textarea data-testid="draw-bulk-textarea" value={text} onChange={(e) => setText(e.target.value)} rows={6}
-          placeholder={"Her satıra bir çekiliş:\n01.06.2026 5,12,23,27,34+8\n2026-05-28 3 9 14 22 31 2"}
+          placeholder={game.bulkPlaceholder}
           style={{ height: "auto", minHeight: "9rem" }}
           className="field w-full py-3 leading-relaxed" />
         <button data-testid="draw-bulk-submit-button" onClick={submit} disabled={loading || !text.trim()} className="btn btn-primary">

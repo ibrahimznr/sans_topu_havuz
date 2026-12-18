@@ -252,4 +252,5 @@ def make_superloto_router(db):
         return StreamingResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                  headers={"Content-Disposition": "attachment; filename=super_loto_kombinasyonlari.xlsx"})
 
+    router.pool_state = state  # Süper Loto çekiliş eşleşmeleri aynı havuzu kullanır
     return router

@@ -12,10 +12,13 @@
   kovası, meta: `superloto_meta`) tek dosya olarak yazılır; backend açılışta arka planda yükler (birkaç saniye, bu
   sırada uçlar 503). Üretim ~10 sn sürer ve tüm ID'leri değiştirir.
 - **Otomatik ID Üreteci:** hedef ortalamalı (aritmetik / geometrik / harmonik) ID listeleri.
-- **Çekilişler:** tek tek, metinle ya da Excel şablonuyla toplu çekiliş girişi; havuzla eşleşme ve istatistikler.
+- **Çekilişler:** üstteki oyun seçiciyle Şans Topu ya da Süper Loto; tek tek, metinle ya da Excel şablonuyla toplu
+  çekiliş girişi, havuzla eşleşme ve istatistikler. Süper Loto çekilişleri `superloto_draws` koleksiyonunda; her
+  çekilişin havuzdaki birebir ID'si, kademe sayıları (C(6,k)·C(54,6−k)) ve 5 tutan 324 ID'nin listesi gösterilir;
+  istatistikte artı top yerine en sık birlikte çıkan sayı çiftleri yer alır.
 - **Toplu ID Sorgu** ve **Geriye Dönük Test**.
-- **Kupon kutusu** (sağ alt, her sekmede): Toplu ID Sorgu, Örnek Tahminler ve Filtreleme sonuçlarından kolon seçip
-  kupona ekleme (en fazla 20 kolon), hesaba taslak kaydetme, son çekilişe göre **Sonuç** (isabetler renkli),
+- **Kupon kutusu** (sağ alt, her sekmede): Toplu ID Sorgu, Örnek Tahminler ve Filtreleme sonuçlarından (Süper Loto
+  sayfası dahil) kolon seçip kupona ekleme (en fazla 20 kolon; her oyunun ayrı açık kuponu, kutunun üstünde oyun seçici), hesaba taslak kaydetme, son çekilişe göre **Sonuç** (isabetler renkli),
   kuponu ve sonucu PDF / PNG / JPG olarak dışa aktarma, kayıtlı kuponu salt okunur bağlantıyla paylaşma.
 
 ## Yerelde çalıştırma (Windows, PowerShell)
@@ -76,6 +79,7 @@ Not: `tests/test_kombinasyonlar.py` havuzu silip yeniden üretir (`/clear` + `/g
 `tests/test_superloto.py` Süper Loto havuzunu değiştirmez (havuz boşsa havuza bağlı testler atlanır); yeniden üretme
 testi yalnızca `$env:SUPERLOTO_TEST_GENERATE = "1"` ile çalışır. `--reload` ile çalışan backend test dosyası
 değişince yeniden başlar ve havuzu birkaç saniye yeniden yükler.
+`tests/test_superloto_draws.py` yalnızca kendi eklediği 2099 tarihli çekilişleri siler.
 Yalnızca belirli dosyaları çalıştırmak için: `... -m pytest tests/test_coupons.py tests/test_draws.py -q`
 
 ## Veri

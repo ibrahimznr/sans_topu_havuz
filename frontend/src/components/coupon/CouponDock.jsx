@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { errorText, shareUrl } from "@/lib/api";
 import { ComboBalls } from "@/components/Ball";
 import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
+import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import ResultTab from "@/components/coupon/ResultTab";
 import ExportButtons from "@/components/coupon/ExportButtons";
 
@@ -58,8 +59,29 @@ const AuthForm = ({ onDone, onCancel }) => {
   );
 };
 
+// Açık kupon ve sonuç hangi oyuna ait: her oyunun ayrı açık kuponu vardır
+const GameBar = () => {
+  const { game, setGame, coupons } = useCoupon();
+  return (
+    <div className="grid grid-cols-2 gap-1 p-1 mx-3 mt-3 rounded-lg bg-slate-900/70 border border-slate-800 text-xs font-semibold" data-testid="coupon-game-switch">
+      {GAME_IDS.map((id) => {
+        const g = GAMES[id];
+        const on = game === id;
+        return (
+          <button key={id} type="button" data-testid={`coupon-game-${id}`} onClick={() => setGame(id)} aria-pressed={on}
+            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md transition-colors ${on ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-slate-200"}`}>
+            <g.icon className="h-3.5 w-3.5" />{g.short}
+            <span className={`font-mono ${on ? "text-slate-900/70" : "text-slate-500"}`}>{coupons[id].columns.length}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
 const DraftTab = ({ onNeedAuth }) => {
-  const { user, draft, removeColumn, setName, newDraft, saveDraft, saving } = useCoupon();
+  const { user, draft, removeColumn, setName, newDraft, saveDraft, saving, game: gameId } = useCoupon();
+  const game = gameOf(gameId);
   const n = draft.columns.length;
 
   const save = () => (user ? saveDraft() : onNeedAuth());
@@ -73,7 +95,9 @@ const DraftTab = ({ onNeedAuth }) => {
         )}
         {n === 0 ? (
           <div className="coupon-bubble coupon-bubble-in text-sm text-slate-300 leading-relaxed" data-testid="coupon-empty">
-            Kuponunuz boş. <b className="text-slate-100">Toplu ID Sorgu</b> sekmesinde kolonları seçip <b className="text-amber-300">Kupona Ekle</b>'ye basın.
+            {game.label} kuponunuz boş. {game.id === "superloto"
+              ? <><b className="text-slate-100">Süper Loto</b> sayfasında örnek ya da filtre sonucundan kolon seçip</>
+              : <><b className="text-slate-100">Toplu ID Sorgu</b> ya da <b className="text-slate-100">Şans Topu</b> sayfasında kolonları seçip</>} <b className="text-amber-300">Kupona Ekle</b>'ye basın.
           </div>
         ) : draft.columns.map((c, i) => (
           <div key={columnKey(c)} data-testid={`coupon-column-${i}`} className="coupon-bubble coupon-bubble-out flex items-center gap-2">
@@ -200,7 +224,10 @@ const SavedTab = ({ onOpened }) => {
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-100 truncate">{c.name}</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">{c.columns.length} kolon · Taslak · {fmtDate(c.updated_at)}</p>
+              <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                <span data-testid={`coupon-saved-game-${c.id}`} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 bg-slate-800 text-slate-300">{(() => { const G = gameOf(c.game); return <><G.icon className="h-3 w-3" />{G.short}</>; })()}</span>
+                {c.columns.length} kolon · Taslak · {fmtDate(c.updated_at)}
+              </p>
             </div>
             <div className="flex gap-1 shrink-0">
               <button onClick={() => open(c)} className="p-1.5 rounded-md text-slate-400 hover:text-amber-300 hover:bg-slate-800" aria-label="Taslağı aç" title="Aç ve düzenle"><FolderOpen className="h-4 w-4" /></button>
@@ -223,10 +250,11 @@ const SavedTab = ({ onOpened }) => {
 };
 
 const CouponDock = () => {
-  const { user, logout, draft, drafts, open, setOpen } = useCoupon();
+  const { user, logout, draft, drafts, open, setOpen, coupons } = useCoupon();
   const [tab, setTab] = useState("draft");
   const [authFor, setAuthFor] = useState(null); // "save" | "saved" | "login"
   const n = draft.columns.length;
+  const totalCols = GAME_IDS.reduce((s, g) => s + coupons[g].columns.length, 0);
 
   const showSaved = () => (user ? setTab("saved") : setAuthFor("saved"));
 
@@ -268,6 +296,7 @@ const CouponDock = () => {
                   Taslaklarım{user ? ` (${drafts.length})` : ""}
                 </button>
               </nav>
+              {tab !== "saved" && <GameBar />}
               {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} />}
             </>
           )}
@@ -277,8 +306,8 @@ const CouponDock = () => {
       <button data-testid="coupon-dock-toggle" onClick={() => setOpen(!open)} aria-label={open ? "Kuponu kapat" : "Kuponu aç"}
         className={`fixed z-50 right-4 bottom-4 sm:right-6 sm:bottom-6 h-14 w-14 rounded-full bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/25 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 ${open ? "max-sm:hidden" : ""}`}>
         {open ? <X className="h-6 w-6" /> : <Ticket className="h-6 w-6" />}
-        {!open && n > 0 && (
-          <span data-testid="coupon-badge" className="absolute -top-1 -right-1 min-w-[1.4rem] h-[1.4rem] px-1 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center ring-2 ring-[#0b0f19]">{n}</span>
+        {!open && totalCols > 0 && (
+          <span data-testid="coupon-badge" className="absolute -top-1 -right-1 min-w-[1.4rem] h-[1.4rem] px-1 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center ring-2 ring-[#0b0f19]">{totalCols}</span>
         )}
       </button>
     </>

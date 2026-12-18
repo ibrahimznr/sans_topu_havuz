@@ -10,7 +10,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from coupon_render import render, render_result
 
@@ -18,6 +18,14 @@ MAX_COLUMNS = 20
 MAX_COUPONS = 200
 EXPORT_TYPES = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg"}
 ExportFormat = Literal["pdf", "png", "jpg"]
+Game = Literal["sanstopu", "superloto"]
+# Kupon tek bir oyunun kolonlarını taşır. Şans Topu: 5 sayı (1–34) + artı top (1–14); Süper Loto: 6 sayı (1–60).
+GAME_RULES = {"sanstopu": {"pick": 5, "max": 34, "bonus_max": 14, "draws": "draws"},
+              "superloto": {"pick": 6, "max": 60, "bonus_max": None, "draws": "superloto_draws"}}
+
+
+def game_of(d: dict) -> str:
+    return d.get("game") or "sanstopu"  # oyun alanı eklenmeden önceki kuponlar Şans Topu'dur
 
 
 def file_stem(name: str) -> str:
@@ -25,12 +33,13 @@ def file_stem(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", ascii_name).strip("_")[:60] or "kupon"
 
 
-async def export_response(name: str, columns: List[dict], fmt: str, draw_doc: Optional[dict] = None) -> Response:
+async def export_response(name: str, columns: List[dict], fmt: str, draw_doc: Optional[dict] = None,
+                          game: str = "sanstopu") -> Response:
     if draw_doc:
-        data = await asyncio.to_thread(render_result, name, columns, draw_doc, fmt)
+        data = await asyncio.to_thread(render_result, name, columns, draw_doc, fmt, game)
         stem = file_stem(name) + "_sonuc"
     else:
-        data = await asyncio.to_thread(render, name, columns, fmt)
+        data = await asyncio.to_thread(render, name, columns, fmt, game)
         stem = file_stem(name)
     disp = f"attachment; filename={stem}.{fmt}; filename*=UTF-8''{quote(stem)}.{fmt}"
     return Response(data, media_type=EXPORT_TYPES[fmt], headers={"Content-Disposition": disp})
@@ -39,23 +48,40 @@ async def export_response(name: str, columns: List[dict], fmt: str, draw_doc: Op
 class Column(BaseModel):
     # extra="forbid": istemci kolona ID vb. ek alan gönderirse reddedilir, veritabanına girmez.
     model_config = ConfigDict(extra="forbid")
-    main_numbers: List[int] = Field(min_length=5, max_length=5)
-    bonus_number: int = Field(ge=1, le=14)
+    main_numbers: List[int] = Field(min_length=5, max_length=6)
+    bonus_number: Optional[int] = None  # Süper Loto'da yok
 
     @field_validator("main_numbers")
     @classmethod
-    def check_main(cls, v):
-        if any(n < 1 or n > 34 for n in v):
-            raise ValueError("Ana sayılar 1-34 arasında olmalıdır.")
-        if len(set(v)) != 5:
-            raise ValueError("Ana sayılar birbirinden farklı olmalıdır.")
+    def sort_main(cls, v):
         return sorted(v)
 
 
 class CouponIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Optional[str] = Field(default=None, max_length=80)
+    game: Game = "sanstopu"
     columns: List[Column] = Field(min_length=1, max_length=MAX_COLUMNS)
+
+    @model_validator(mode="after")
+    def check_columns_for_game(self):
+        rule = GAME_RULES[self.game]
+        pick, top, bonus_max = rule["pick"], rule["max"], rule["bonus_max"]
+        for c in self.columns:
+            if len(c.main_numbers) != pick:
+                raise ValueError(f"Her kolonda {pick} sayı olmalıdır.")
+            if any(n < 1 or n > top for n in c.main_numbers):
+                raise ValueError(f"{'Ana sayılar' if bonus_max else 'Sayılar'} 1-{top} arasında olmalıdır.")
+            if len(set(c.main_numbers)) != pick:
+                raise ValueError(f"{'Ana sayılar' if bonus_max else 'Sayılar'} birbirinden farklı olmalıdır.")
+            if bonus_max and not (c.bonus_number and 1 <= c.bonus_number <= bonus_max):
+                raise ValueError(f"Artı top 1-{bonus_max} arasında olmalıdır.")
+            if not bonus_max and c.bonus_number is not None:
+                raise ValueError("Süper Loto kolonunda artı top olmaz.")
+        return self
+
+    def column_docs(self) -> List[dict]:
+        return [c.model_dump(exclude_none=True) for c in self.columns]
 
     @field_validator("columns")
     @classmethod
@@ -80,12 +106,14 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
 
     def public(d: dict) -> dict:
         out = {k: d[k] for k in ("id", "name", "status", "columns", "created_at", "updated_at")}
+        out["game"] = game_of(d)
         out["share_token"] = d.get("share_token")
         return out
 
     def shared_view(d: dict) -> dict:
         # Bağlantıyı açan herkes görür: sahibi, kupon id'si, e-posta vb. yok; yalnızca ad ve kolon sayıları.
-        return {"name": d["name"], "status": d["status"], "columns": d["columns"], "updated_at": d["updated_at"]}
+        return {"name": d["name"], "game": game_of(d), "status": d["status"], "columns": d["columns"],
+                "updated_at": d["updated_at"]}
 
     async def find_shared(token: str) -> dict:
         d = await col.find_one({"share_token": token}, {"_id": 0}) if 16 <= len(token) <= 64 else None
@@ -93,11 +121,12 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
             raise HTTPException(404, "Paylaşılan kupon bulunamadı ya da paylaşım kaldırıldı.")
         return d
 
-    async def find_draw(draw_id: Optional[str]) -> dict:
+    async def find_draw(draw_id: Optional[str], game: str = "sanstopu") -> dict:
+        draws = db[GAME_RULES[game]["draws"]]
         proj = {"_id": 0, "draw_date": 1, "main_numbers": 1, "bonus_number": 1}
-        draw_doc = await db.draws.find_one({"id": draw_id}, proj) if draw_id else None
+        draw_doc = await draws.find_one({"id": draw_id}, proj) if draw_id else None
         if not draw_doc:
-            draw_doc = await db.draws.find_one({}, proj, sort=[("draw_date", -1), ("created_at", -1)])
+            draw_doc = await draws.find_one({}, proj, sort=[("draw_date", -1), ("created_at", -1)])
         if not draw_doc:
             raise HTTPException(400, "Henüz çekiliş girilmedi.")
         return draw_doc
@@ -110,13 +139,13 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
     @router.get("/shared/{token}/export")
     async def export_shared(token: str, format: ExportFormat = Query("pdf")):
         d = await find_shared(token)
-        return await export_response(d["name"], d["columns"], format)
+        return await export_response(d["name"], d["columns"], format, game=game_of(d))
 
     @router.get("/shared/{token}/result-export")
     async def export_shared_result(token: str, format: ExportFormat = Query("pdf"),
                                    draw_id: Optional[str] = Query(None, max_length=64)):
         d = await find_shared(token)
-        return await export_response(d["name"], d["columns"], format, await find_draw(draw_id))
+        return await export_response(d["name"], d["columns"], format, await find_draw(draw_id, game_of(d)), game_of(d))
 
     def default_name() -> str:
         return "Taslak " + datetime.now().strftime("%d.%m.%Y %H:%M")
@@ -132,21 +161,21 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
             raise HTTPException(400, f"En fazla {MAX_COUPONS} taslak kupon saklanabilir. Eskileri silin.")
         now = datetime.now(timezone.utc).isoformat()
         d = {"id": str(uuid.uuid4()), "user_id": u["id"], "name": (body.name or "").strip() or default_name(),
-             "status": "taslak", "columns": [c.model_dump() for c in body.columns], "created_at": now, "updated_at": now}
+             "game": body.game, "status": "taslak", "columns": body.column_docs(), "created_at": now, "updated_at": now}
         await col.insert_one(dict(d))
         return public(d)
 
     @router.post("/export")
     async def export_unsaved(body: CouponIn, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):
         """Henüz kaydedilmemiş açık kuponu dışa aktarır; hiçbir şey saklanmaz."""
-        return await export_response((body.name or "").strip() or default_name(),
-                                     [c.model_dump() for c in body.columns], format)
+        return await export_response((body.name or "").strip() or default_name(), body.column_docs(), format,
+                                     game=body.game)
 
     @router.post("/result-export")
     async def export_result(body: ResultExportIn, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):
         """Açık kuponun son çekilişe göre sonucunu (isabetler renkli) dışa aktarır; hiçbir şey saklanmaz."""
-        return await export_response((body.name or "").strip() or default_name(),
-                                     [c.model_dump() for c in body.columns], format, await find_draw(body.draw_id))
+        return await export_response((body.name or "").strip() or default_name(), body.column_docs(), format,
+                                     await find_draw(body.draw_id, body.game), body.game)
 
     @router.post("/{coupon_id}/share")
     async def share_coupon(coupon_id: str, u: dict = Depends(current_user)):
@@ -174,11 +203,11 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
         d = await col.find_one({"id": coupon_id, "user_id": u["id"]}, {"_id": 0})
         if not d:
             raise HTTPException(404, "Kupon bulunamadı.")
-        return await export_response(d["name"], d["columns"], format)
+        return await export_response(d["name"], d["columns"], format, game=game_of(d))
 
     @router.put("/{coupon_id}")
     async def update_coupon(coupon_id: str, body: CouponIn, u: dict = Depends(current_user)):
-        upd = {"columns": [c.model_dump() for c in body.columns], "updated_at": datetime.now(timezone.utc).isoformat()}
+        upd = {"game": body.game, "columns": body.column_docs(), "updated_at": datetime.now(timezone.utc).isoformat()}
         if (body.name or "").strip():
             upd["name"] = body.name.strip()
         res = await col.find_one_and_update({"id": coupon_id, "user_id": u["id"]}, {"$set": upd},

@@ -101,3 +101,6 @@ input[type=date].field { color-scheme: dark; }
 .side nav::-webkit-scrollbar { width: 6px; }
 .side nav::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
 .side nav::-webkit-scrollbar-track { background: transparent; }
+
+/* Sayfa içi kaydırma alanları (liste kutuları vb.): ince ve koyu */
+.app-bg .overflow-y-auto, .app-bg .overflow-x-auto { scrollbar-width: thin; scrollbar-color: #334155 transparent; }

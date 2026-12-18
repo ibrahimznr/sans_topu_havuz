@@ -56,7 +56,7 @@ def test_coupon_crud_and_no_ids(mongo):
     r = requests.post(COUPONS, headers=u["h"], json={"name": "Hafta sonu", "columns": [COL, COL, {"main_numbers": [1, 2, 3, 4, 5], "bonus_number": 1}]})
     assert r.status_code == 200, r.text
     c = r.json()
-    assert c["status"] == "taslak" and c["name"] == "Hafta sonu"
+    assert c["status"] == "taslak" and c["name"] == "Hafta sonu" and c["game"] == "sanstopu"
     assert c["columns"] == [{"main_numbers": [5, 12, 23, 27, 34], "bonus_number": 8}, {"main_numbers": [1, 2, 3, 4, 5], "bonus_number": 1}]
 
     # Kolonda ID gönderilirse reddedilir ve hiçbir yerde saklanmaz
@@ -168,7 +168,7 @@ def test_share_link_read_only(mongo):
     pub = requests.get(f"{COUPONS}/shared/{token}")
     assert pub.status_code == 200
     body = pub.json()
-    assert set(body) == {"name", "status", "columns", "updated_at"}
+    assert set(body) == {"name", "game", "status", "columns", "updated_at"} and body["game"] == "sanstopu"
     assert body["name"] == "Paylaşılan" and body["columns"] == [{"main_numbers": [5, 12, 23, 27, 34], "bonus_number": 8}]
     assert owner["email"] not in pub.text and owner["id"] not in pub.text and c["id"] not in pub.text
 
@@ -198,3 +198,58 @@ def test_share_link_read_only(mongo):
     assert token2 != token
     requests.delete(f"{COUPONS}/{c['id']}", headers=owner["h"])
     assert requests.get(f"{COUPONS}/shared/{token2}").status_code == 404
+
+
+SL_COL = {"main_numbers": [59, 3, 17, 25, 38, 44]}
+
+
+def test_superloto_coupon_crud_and_validation(mongo):
+    """Süper Loto kuponu: 6 sayı (1-60), artı top yok; oyunlar birbirinin kolonunu kabul etmez."""
+    u = new_user(mongo)
+    r = requests.post(COUPONS, headers=u["h"], json={"name": "Süper", "game": "superloto", "columns": [SL_COL, SL_COL]})
+    assert r.status_code == 200, r.text
+    c = r.json()
+    assert c["game"] == "superloto" and c["columns"] == [{"main_numbers": [3, 17, 25, 38, 44, 59]}]
+    stored = mongo.coupons.find_one({"id": c["id"]}, {"_id": 0})
+    assert stored["game"] == "superloto" and set(stored["columns"][0]) == {"main_numbers"}
+
+    bad = [
+        {"game": "superloto", "columns": [{"main_numbers": [1, 2, 3, 4, 5, 61]}]},           # aralık dışı
+        {"game": "superloto", "columns": [{"main_numbers": [1, 2, 3, 4, 5, 5]}]},            # tekrar
+        {"game": "superloto", "columns": [{"main_numbers": [1, 2, 3, 4, 5, 6], "bonus_number": 3}]},  # artı top yok
+        {"game": "superloto", "columns": [COL]},                                             # Şans Topu kolonu
+        {"game": "sanstopu", "columns": [SL_COL]},                                           # Süper Loto kolonu
+        {"game": "sanstopu", "columns": [{"main_numbers": [1, 2, 3, 4, 5]}]},                # artı top eksik
+        {"game": "sayisal", "columns": [SL_COL]},                                            # bilinmeyen oyun
+        {"game": "superloto", "columns": [{**SL_COL, "index": 12}]},                         # ID gönderilemez
+    ]
+    for body in bad:
+        assert requests.post(COUPONS, headers=u["h"], json=body).status_code == 422, body
+
+    upd = requests.put(f"{COUPONS}/{c['id']}", headers=u["h"], json={"game": "superloto", "columns": [SL_COL, {"main_numbers": [1, 2, 3, 4, 5, 6]}]})
+    assert upd.status_code == 200 and len(upd.json()["columns"]) == 2 and upd.json()["game"] == "superloto"
+    for fmt in ("pdf", "png", "jpg"):
+        e = requests.get(f"{COUPONS}/{c['id']}/export", headers=u["h"], params={"format": fmt})
+        assert e.status_code == 200 and e.content.startswith(MAGIC[fmt])
+
+    # Paylaşılan Süper Loto kuponu oyununu da gösterir
+    token = requests.post(f"{COUPONS}/{c['id']}/share", headers=u["h"]).json()["share_token"]
+    assert requests.get(f"{COUPONS}/shared/{token}").json()["game"] == "superloto"
+
+
+def test_superloto_result_export_uses_superloto_draws(mongo):
+    u = new_user(mongo)
+    d = requests.post(f"{BASE}/api/superloto/draws", json={"draw_date": "2099-03-03", "main_numbers": [3, 17, 25, 38, 44, 60]}).json()
+    try:
+        body = {"name": "SL sonuç", "game": "superloto", "columns": [SL_COL], "draw_id": d["id"]}
+        for fmt in ("pdf", "png", "jpg"):
+            r = requests.post(f"{COUPONS}/result-export", headers=u["h"], params={"format": fmt}, json=body)
+            assert r.status_code == 200, r.text
+            assert r.content.startswith(MAGIC[fmt]) and "_sonuc." in r.headers["content-disposition"]
+        # Şans Topu çekilişinin id'si Süper Loto kuponunda geçmez: en son Süper Loto çekilişi (2099) kullanılır
+        latest = requests.post(f"{COUPONS}/result-export", headers=u["h"], params={"format": "png"},
+                               json={**body, "draw_id": "yok-boyle-bir-id"})
+        assert latest.status_code == 200
+        assert mongo.coupons.count_documents({"user_id": u["id"]}) == 0
+    finally:
+        requests.delete(f"{BASE}/api/superloto/draws/{d['id']}")
