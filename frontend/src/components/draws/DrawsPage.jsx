@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { Label } from "@/components/Panel";
-import { GAME_IDS, gameOf } from "@/lib/games";
+import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import GameSwitch from "@/components/GameSwitch";
 import DrawEntry from "@/components/draws/DrawEntry";
 import StatsDashboard from "@/components/draws/StatsDashboard";
