@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ListChecks, Copy, FileSpreadsheet, Trash2, X, Loader2, ChevronLeft, ChevronRight, AlertTriangle, Ticket } from "lucide-react";
 import { toast } from "sonner";
-import api, { fmt, downloadBlob } from "@/lib/api";
+import { fmt, downloadBlob } from "@/lib/api";
 import { Panel, Label } from "@/components/Panel";
 import { ComboBalls, Ball } from "@/components/Ball";
 import { useCoupon, toColumn } from "@/context/CouponContext";
@@ -23,10 +23,10 @@ const TopNumbers = ({ freq }) => {
   );
 };
 
-const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
+const BulkResults = ({ game, ids, result, loading, onRemove, onClear }) => {
   const [page, setPage] = useState(0);
   const [exporting, setExporting] = useState(false);
-  const rows = result?.results || [];
+  const rows = useMemo(() => result?.results || [], [result]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const p = Math.min(page, pages - 1);
   const { addColumns } = useCoupon();
@@ -56,7 +56,7 @@ const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
   const addToCoupon = () => {
     // Kupona yalnızca kolonun sayıları gider, havuz ID'si gitmez.
     const cols = rows.filter((r) => selected.has(r.index)).map((r) => toColumn(r.main_numbers, r.bonus_number));
-    if (addColumns(cols)) setSelected(new Set());
+    if (addColumns(cols, game.id)) setSelected(new Set());
   };
 
   const copy = async () => {
@@ -66,8 +66,8 @@ const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
   const exportExcel = async () => {
     setExporting(true);
     try {
-      const { data } = await api.post("/bulk-lookup/export-excel", { ids }, { responseType: "blob" });
-      downloadBlob(data, `toplu_id_sorgu_${rows.length}.xlsx`);
+      const { data } = await game.poolApi.post("/bulk-lookup/export-excel", { ids }, { responseType: "blob" });
+      downloadBlob(data, game.bulkExportFile(rows.length));
       toast.success("Excel dosyası indirildi");
     } catch {
       toast.error("Excel indirme hatası");
@@ -91,7 +91,7 @@ const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
   );
 
   return (
-    <Panel testId="bulk-results-section" title="Eşleşen Kolonlar" icon={ListChecks} action={action} delay={160}
+    <Panel testId="bulk-results-section" title={`Eşleşen ${game.label} Kolonları`} icon={ListChecks} action={action} delay={160}
       desc={<span data-testid="bulk-results-summary">{fmt(ids.length)} ID sorgulandı · {fmt(result?.found_count || 0)} eşleşme{loading && " · güncelleniyor…"}</span>}>
       {!ids.length ? (
         <p data-testid="bulk-results-empty" className="text-sm text-slate-500 text-center py-8">Henüz ID eklenmedi</p>
@@ -120,10 +120,10 @@ const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
                     <input type="checkbox" data-testid="bulk-select-page" checked={pageAllSelected} onChange={togglePage} disabled={!pageRows.length}
                       className="h-4 w-4 accent-amber-500 cursor-pointer align-middle" aria-label="Bu sayfadakilerin tümünü seç" />
                   </th>
-                  <th className="py-3 pr-4 font-semibold">#</th>
-                  <th className="py-3 pr-4 font-semibold">ID</th>
+                  <th className="py-3 pr-4 font-semibold hidden sm:table-cell">#</th>
+                  <th className="py-3 pr-4 font-semibold hidden sm:table-cell">ID</th>
                   <th className="py-3 pr-4 font-semibold">Kolon</th>
-                  <th className="py-3 pr-4 font-semibold">Format</th>
+                  <th className="py-3 pr-4 font-semibold hidden md:table-cell">Format</th>
                   <th className="py-3" />
                 </tr>
               </thead>
@@ -135,10 +135,15 @@ const BulkResults = ({ ids, result, loading, onRemove, onClear }) => {
                       <input type="checkbox" data-testid={`bulk-select-${r.index}`} checked={selected.has(r.index)} onChange={() => toggle(r.index)} onClick={(e) => e.stopPropagation()}
                         className="h-4 w-4 accent-amber-500 cursor-pointer align-middle" aria-label={`${r.formatted} kolonunu seç`} />
                     </td>
-                    <td className="py-3 pr-4 font-mono text-slate-500">{p * PAGE + k + 1}</td>
-                    <td className="py-3 pr-4 font-mono text-amber-300">#{fmt(r.index)}</td>
-                    <td className="py-3 pr-4"><div className="min-w-max"><ComboBalls main={r.main_numbers} bonus={r.bonus_number} size="sm" /></div></td>
-                    <td className="py-3 pr-4 font-mono text-slate-300 whitespace-nowrap">{r.formatted}</td>
+                    <td className="py-3 pr-4 font-mono text-slate-500 hidden sm:table-cell">{p * PAGE + k + 1}</td>
+                    <td className="py-3 pr-4 font-mono text-amber-300 hidden sm:table-cell">#{fmt(r.index)}</td>
+                    <td className="py-3 pr-4">
+                      {/* Dar ekranda sıra ve ID topların üstünde, toplar küçük */}
+                      <div className="sm:hidden mb-1.5 font-mono text-xs"><span className="text-slate-500">{p * PAGE + k + 1}.</span> <span className="text-amber-300">#{fmt(r.index)}</span></div>
+                      <div className="sm:hidden min-w-max"><ComboBalls main={r.main_numbers} bonus={r.bonus_number} size="xs" /></div>
+                      <div className="hidden sm:block min-w-max"><ComboBalls main={r.main_numbers} bonus={r.bonus_number} size="sm" /></div>
+                    </td>
+                    <td className="py-3 pr-4 font-mono text-slate-300 whitespace-nowrap hidden md:table-cell">{r.formatted}</td>
                     <td className="py-3 text-right">
                       <button data-testid={`bulk-remove-${r.index}`} onClick={(e) => { e.stopPropagation(); onRemove(r.index); }} className="p-2 rounded-md text-slate-500 hover:text-rose-400" aria-label="Listeden çıkar"><X className="h-4 w-4" /></button>
                     </td>

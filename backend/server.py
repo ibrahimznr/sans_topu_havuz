@@ -1,5 +1,5 @@
 from fastapi import FastAPI, APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -269,8 +269,9 @@ async def bulk_lookup(req: BulkLookupRequest):
         for n in f["main_numbers"]:
             freq[n - 1] += 1
         bonus[f["bonus_number"] - 1] += 1
-    return {"total_requested": len(req.ids), "found_count": len(found), "not_found": missing,
-            "results": found, "main_freq": freq, "bonus_freq": bonus}
+    # Büyük listede FastAPI'nin genel dönüştürücüsü yavaş: içerik zaten düz JSON, doğrudan yazılır
+    return JSONResponse({"total_requested": len(req.ids), "found_count": len(found), "not_found": missing,
+                         "results": found, "main_freq": freq, "bonus_freq": bonus})
 
 
 def build_bulk_excel(found: list, missing: List[int]) -> io.BytesIO:

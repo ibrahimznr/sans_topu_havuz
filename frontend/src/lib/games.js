@@ -1,5 +1,5 @@
 import { Dice5, Gem } from "lucide-react";
-import { drawApi, superLotoDrawApi } from "@/lib/api";
+import api, { drawApi, superLotoApi, superLotoDrawApi } from "@/lib/api";
 
 // Oyun kuralları ve oyuna özel ayarlar: Çekilişler sekmesi ve kupon kutusu buradan okur.
 export const GAMES = {
@@ -12,6 +12,10 @@ export const GAMES = {
     max: 34,
     bonusMax: 14,
     drawApi,
+    poolApi: api, // havuz uçları (/bulk-lookup vb.)
+    poolTab: "sans", // havuzun üretildiği sekme
+    total: 278256,
+    bulkExportFile: (n) => `toplu_id_sorgu_${n}.xlsx`,
     rule: "5 ana sayı (1–34) + artı top (1–14)",
     nearKey: "four_matches",
     nearLabel: "4 ana sayı tutan ID'ler",
@@ -32,6 +36,10 @@ export const GAMES = {
     max: 60,
     bonusMax: null,
     drawApi: superLotoDrawApi,
+    poolApi: superLotoApi,
+    poolTab: "superloto",
+    total: 50063860,
+    bulkExportFile: (n) => `super_loto_toplu_id_sorgu_${n}.xlsx`,
     rule: "6 sayı (1–60), artı top yok",
     nearKey: "five_matches",
     nearLabel: "5 sayı tutan ID'ler",

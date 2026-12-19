@@ -17,12 +17,12 @@ from typing import List, Optional
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorGridFSBucket
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ PICK = 6
 TOTAL = comb(MAX_NUMBER, PICK)  # 50.063.860
 EXCEL_MAX_ROWS = 100000
 SAMPLE_MAX = 50
+BULK_MAX = 50000  # toplu ID sorgusunda en fazla ID (Şans Topu ile aynı)
 
 # BINOM[k][c] = C(c, k), c = 0..MAX_NUMBER-1 (colex sıralama tablosu)
 BINOM = np.array([[comb(c, k) for c in range(MAX_NUMBER)] for k in range(PICK + 1)], dtype=np.int64)
@@ -68,6 +69,36 @@ def unrank_many(ranks: np.ndarray) -> np.ndarray:
 def item(idx: int, r: int) -> dict:
     nums = unrank(int(r))
     return {"index": idx, "numbers": nums, "formatted": ",".join(map(str, nums))}
+
+
+class BulkLookupRequest(BaseModel):
+    ids: List[int] = Field(..., min_length=1, max_length=BULK_MAX)
+
+
+def bulk_lookup_items(pool: np.ndarray, ids: List[int]):
+    """İstenen sırayla eşleşen kolonlar ve havuzda olmayan ID'ler (vektörel)."""
+    valid = [i for i in ids if 1 <= i <= pool.size]
+    missing = [i for i in ids if not 1 <= i <= pool.size]
+    rows = unrank_many(pool[np.array(valid, dtype=np.int64) - 1]).tolist() if valid else []
+    found = [{"index": i, "main_numbers": nums, "formatted": ",".join(map(str, nums))} for i, nums in zip(valid, rows)]
+    return found, missing
+
+
+def build_bulk_excel(found: list, missing: List[int]) -> io.BytesIO:
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet("Toplu Sorgu")
+    ws.append(["Sorgu Sırası", "ID", "Sayı 1", "Sayı 2", "Sayı 3", "Sayı 4", "Sayı 5", "Sayı 6", "Format"])
+    for n, f in enumerate(found, 1):
+        ws.append([n, f["index"], *f["main_numbers"], f["formatted"]])
+    if missing:
+        ms = wb.create_sheet("Bulunamayanlar")
+        ms.append(["ID"])
+        for i in missing:
+            ms.append([i])
+    out = io.BytesIO()
+    wb.save(out)
+    out.seek(0)
+    return out
 
 
 def generate_pool(num: int, seed: Optional[int]) -> np.ndarray:
@@ -251,6 +282,30 @@ def make_superloto_router(db):
         out = await asyncio.to_thread(build_excel, pool)
         return StreamingResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                  headers={"Content-Disposition": "attachment; filename=super_loto_kombinasyonlari.xlsx"})
+
+    def bulk_pool() -> np.ndarray:
+        pool = pool_or_error()
+        if not pool.size:
+            raise HTTPException(400, "Süper Loto havuzu boş! Önce kombinasyon oluşturun.")
+        return pool
+
+    @router.post("/bulk-lookup")
+    async def bulk_lookup(req: BulkLookupRequest):
+        found, missing = await asyncio.to_thread(bulk_lookup_items, bulk_pool(), req.ids)
+        freq = [0] * MAX_NUMBER
+        for f in found:
+            for n in f["main_numbers"]:
+                freq[n - 1] += 1
+        # Büyük listede FastAPI'nin genel dönüştürücüsü yavaş: içerik zaten düz JSON, doğrudan yazılır
+        return JSONResponse({"total_requested": len(req.ids), "found_count": len(found), "not_found": missing,
+                             "results": found, "main_freq": freq})
+
+    @router.post("/bulk-lookup/export-excel")
+    async def bulk_lookup_excel(req: BulkLookupRequest):
+        found, missing = await asyncio.to_thread(bulk_lookup_items, bulk_pool(), req.ids)
+        out = await asyncio.to_thread(build_bulk_excel, found, missing)
+        return StreamingResponse(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                 headers={"Content-Disposition": f"attachment; filename=super_loto_toplu_id_sorgu_{len(found)}.xlsx"})
 
     router.pool_state = state  # Süper Loto çekiliş eşleşmeleri aynı havuzu kullanır
     return router

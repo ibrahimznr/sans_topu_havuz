@@ -1,32 +1,13 @@
 import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { Label } from "@/components/Panel";
-import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
+import { GAME_IDS, gameOf } from "@/lib/games";
+import GameSwitch from "@/components/GameSwitch";
 import DrawEntry from "@/components/draws/DrawEntry";
 import StatsDashboard from "@/components/draws/StatsDashboard";
 import DrawList from "@/components/draws/DrawList";
 
 const GAME_KEY = "draws-game";
-
-// Oyun seçici: iki büyük sekme; her oyunun kuralı altında yazar
-const GameSwitch = ({ value, onChange, counts }) => (
-  <div role="tablist" aria-label="Oyun" data-testid="draws-game-switch" className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-900/70 border border-slate-800 max-w-xl">
-    {GAME_IDS.map((id) => {
-      const g = GAMES[id];
-      const on = value === id;
-      return (
-        <button key={id} role="tab" aria-selected={on} data-testid={`draws-game-${id}`} onClick={() => onChange(id)}
-          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${on ? "bg-amber-500/15 border border-amber-500/40 text-amber-200" : "border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"}`}>
-          <g.icon className={`h-5 w-5 shrink-0 ${on ? "text-amber-400" : ""}`} />
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold truncate">{g.label}</span>
-            <span className="block text-[11px] opacity-70 truncate">{counts[id] != null ? `${counts[id]} çekiliş · ` : ""}{g.pick} sayı{g.bonusMax ? " + artı" : ""}</span>
-          </span>
-        </button>
-      );
-    })}
-  </div>
-);
 
 const DrawsPage = () => {
   const [gameId, setGameId] = useState(() => gameOf(localStorage.getItem(GAME_KEY)).id);
@@ -80,7 +61,8 @@ const DrawsPage = () => {
         <p className="text-slate-400 mt-4 max-w-2xl leading-relaxed">
           Oyunu seçin, çekilen kombinasyonları girin; üretilen havuzdaki ID karşılığını, kısmi eşleşmeleri ve en çok / en az çıkan sayıları görün.
         </p>
-        <div className="mt-6"><GameSwitch value={game.id} onChange={choose} counts={counts} /></div>
+        <div className="mt-6"><GameSwitch testPrefix="draws" value={game.id} onChange={choose}
+          sub={(g) => `${counts[g.id] != null ? `${counts[g.id]} çekiliş · ` : ""}${g.pick} sayı${g.bonusMax ? " + artı" : ""}`} /></div>
       </section>
       <div key={game.id} className="space-y-6" data-testid={`draws-${game.id}`}>
         <DrawEntry game={game} onAdded={load} />

@@ -16,7 +16,10 @@
   çekiliş girişi, havuzla eşleşme ve istatistikler. Süper Loto çekilişleri `superloto_draws` koleksiyonunda; her
   çekilişin havuzdaki birebir ID'si, kademe sayıları (C(6,k)·C(54,6−k)) ve 5 tutan 324 ID'nin listesi gösterilir;
   istatistikte artı top yerine en sık birlikte çıkan sayı çiftleri yer alır.
-- **Toplu ID Sorgu** ve **Geriye Dönük Test**.
+- **Toplu ID Sorgu:** oyun seçiciyle Şans Topu ya da Süper Loto havuzunda en fazla 50.000 ID'yi sırayla sorgulama
+  (her oyunun listesi ayrı), havuzda olmayan ID'ler, sık geçen sayılar, Excel / metin çıktısı, seçilen kolonları o
+  oyunun kuponuna ekleme. Süper Loto ucu: `POST /api/superloto/bulk-lookup` (+ `/export-excel`).
+- **Geriye Dönük Test**.
 - **Tema:** sağ üstteki anahtarla koyu (varsayılan) ya da açık tema; seçim tarayıcıda saklanır. Renkler
   `frontend/src/theme.css` değişkenlerinden gelir (açık temada slate ölçeği tersine döner).
 - **Kupon kutusu** (sağ alt, her sekmede): Toplu ID Sorgu, Örnek Tahminler ve Filtreleme sonuçlarından (Süper Loto

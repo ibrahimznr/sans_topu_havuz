@@ -128,6 +128,45 @@ def test_export_excel(pool_total):
     assert 2 + sum(1 for _ in rows) == min(pool_total, sl.EXCEL_MAX_ROWS) + 1  # başlık + ilk satır + kalanlar
 
 
+def test_bulk_lookup_items_unit():
+    pool = np.array([sl.rank([1, 2, 3, 4, 5, 6]), sl.rank([7, 8, 9, 10, 11, 12]), 0], dtype=np.uint32)
+    found, missing = sl.bulk_lookup_items(pool, [2, 0, 1, 4, 2])
+    assert [f["index"] for f in found] == [2, 1, 2]  # istek sırası, tekrar korunur
+    assert found[0]["main_numbers"] == [7, 8, 9, 10, 11, 12] and found[1]["formatted"] == "1,2,3,4,5,6"
+    assert missing == [0, 4]
+
+
+def test_bulk_lookup_validation(stats):
+    assert requests.post(f"{API}/bulk-lookup", json={"ids": []}, timeout=30).status_code == 422
+    too_many = list(range(1, sl.BULK_MAX + 2))
+    assert requests.post(f"{API}/bulk-lookup", json={"ids": too_many}, timeout=60).status_code == 422
+
+
+def test_bulk_lookup_matches_single(pool_total):
+    ids = random.sample(range(1, pool_total + 1), 6) + [pool_total, 0, pool_total + 1]
+    r = requests.post(f"{API}/bulk-lookup", json={"ids": ids}, timeout=60)
+    assert r.status_code == 200
+    d = r.json()
+    assert d["total_requested"] == 9 and d["found_count"] == 7 and d["not_found"] == [0, pool_total + 1]
+    assert [x["index"] for x in d["results"]] == ids[:7]
+    for x in d["results"][:3]:
+        assert requests.get(f"{API}/combination/{x['index']}", timeout=30).json()["numbers"] == x["main_numbers"]
+    assert len(d["main_freq"]) == 60 and sum(d["main_freq"]) == 7 * 6
+
+
+def test_bulk_lookup_excel(pool_total):
+    ids = [pool_total, 1, 0]
+    r = requests.post(f"{API}/bulk-lookup/export-excel", json={"ids": ids}, timeout=60)
+    assert r.status_code == 200 and r.content[:2] == b"PK"
+    assert "super_loto_toplu_id_sorgu_2.xlsx" in r.headers["content-disposition"]
+    wb = load_workbook(io.BytesIO(r.content), read_only=True)
+    rows = list(wb["Toplu Sorgu"].iter_rows(values_only=True))
+    assert rows[0][:2] == ("Sorgu Sırası", "ID") and rows[0][-1] == "Format" and len(rows) == 3
+    last = requests.get(f"{API}/combination/{pool_total}", timeout=30).json()
+    assert rows[1][1] == pool_total and list(rows[1][2:8]) == last["numbers"] and rows[1][8] == last["formatted"]
+    assert [r[0] for r in wb["Bulunamayanlar"].iter_rows(values_only=True)] == ["ID", 0]
+
+
 @pytest.mark.skipif(os.environ.get("SUPERLOTO_TEST_GENERATE") != "1",
                     reason="Havuzu yeniden üretir (ID'ler değişir); SUPERLOTO_TEST_GENERATE=1 ile açın")
 def test_generate_full_pool_is_deterministic_with_seed():
