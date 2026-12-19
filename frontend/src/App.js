@@ -18,6 +18,7 @@ import BacktestPage from "@/components/backtest/BacktestPage";
 import SuperLotoPage from "@/components/superloto/SuperLotoPage";
 import CouponDock from "@/components/coupon/CouponDock";
 import { CouponProvider } from "@/context/CouponContext";
+import { confirmAction } from "@/components/ConfirmBar";
 
 const EMPTY = { total_combinations: 0, unique_five_combos: 0, generated_at: null };
 
@@ -58,7 +59,12 @@ function App() {
   };
 
   const clear = async () => {
-    if (!window.confirm("Tüm kombinasyonları silmek istediğinize emin misiniz?")) return;
+    const ok = await confirmAction({
+      title: "Şans Topu havuzu silinsin mi?",
+      message: "278.256 kombinasyonun tamamı silinir; yeniden üretilen havuzda ID'ler değişir.",
+      confirmText: "Havuzu Sil",
+    });
+    if (!ok) return;
     setClearing(true);
     try {
       const { data } = await api.post("/clear");

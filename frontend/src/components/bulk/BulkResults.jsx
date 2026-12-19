@@ -5,6 +5,7 @@ import { fmt, downloadBlob } from "@/lib/api";
 import { Panel, Label } from "@/components/Panel";
 import { ComboBalls, Ball } from "@/components/Ball";
 import { useCoupon, toColumn } from "@/context/CouponContext";
+import { confirmAction } from "@/components/ConfirmBar";
 
 const PAGE = 100;
 
@@ -75,7 +76,10 @@ const BulkResults = ({ game, ids, result, loading, onRemove, onClear }) => {
       setExporting(false);
     }
   };
-  const clear = () => window.confirm("Sorgu listesi temizlensin mi?") && onClear();
+  const clear = async () => {
+    const ok = await confirmAction({ title: "Sorgu listesi temizlensin mi?", message: `Listedeki ${fmt(ids.length)} ID çıkarılır.`, confirmText: "Temizle" });
+    if (ok) onClear();
+  };
 
   const action = (
     <div className="flex flex-wrap gap-2">

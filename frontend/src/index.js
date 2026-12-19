@@ -5,6 +5,7 @@ import "@/index.css";
 import "@/theme.css";
 import App from "@/App";
 import SharedCouponPage from "@/components/coupon/SharedCouponPage";
+import ConfirmBar from "@/components/ConfirmBar";
 
 // ?kupon=<bağlantı> ile açılırsa yalnızca salt okunur paylaşılan kupon sayfası gösterilir
 const sharedToken = new URLSearchParams(window.location.search).get("kupon");
@@ -23,6 +24,7 @@ root.render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       {sharedToken ? <SharedCouponPage token={sharedToken} /> : <App />}
+      <ConfirmBar />
     </QueryClientProvider>
   </React.StrictMode>,
 );

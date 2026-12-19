@@ -7,6 +7,7 @@ import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
 import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import ResultTab from "@/components/coupon/ResultTab";
 import ExportButtons from "@/components/coupon/ExportButtons";
+import { confirmAction } from "@/components/ConfirmBar";
 
 const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -85,7 +86,14 @@ const DraftTab = ({ onNeedAuth }) => {
   const n = draft.columns.length;
 
   const save = () => (user ? saveDraft() : onNeedAuth());
-  const clear = () => (n === 0 || window.confirm("Kupondaki tüm kolonlar çıkarılsın mı?")) && newDraft();
+  const clear = async () => {
+    if (n && !(await confirmAction({ title: "Kupondaki tüm kolonlar çıkarılsın mı?", message: `${n} kolon açık kupondan çıkarılır.`, confirmText: "Temizle" }))) return;
+    newDraft();
+  };
+  const fresh = async () => {
+    if (n && draft.id && !(await confirmAction({ title: "Yeni boş kupon açılsın mı?", message: "Açık kupondaki kaydedilmemiş değişiklikler kaybolur.", confirmText: "Yeni Kupon", tone: "warning" }))) return;
+    newDraft();
+  };
 
   return (
     <>
@@ -124,7 +132,7 @@ const DraftTab = ({ onNeedAuth }) => {
         <div className="flex items-center justify-between text-[11px] text-slate-500">
           <span data-testid="coupon-count">{n} / {MAX_COLUMNS} kolon</span>
           <div className="flex gap-3">
-            <button data-testid="coupon-new-button" onClick={() => (n === 0 || !draft.id || window.confirm("Yeni boş kupon açılsın mı? Kaydedilmemiş değişiklikler kaybolur.")) && newDraft()}
+            <button data-testid="coupon-new-button" onClick={fresh}
               className="inline-flex items-center gap-1 hover:text-slate-200"><FilePlus2 className="h-3.5 w-3.5" /> Yeni</button>
             <button data-testid="coupon-clear-button" onClick={clear} disabled={!n} className="inline-flex items-center gap-1 hover:text-rose-300 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /> Temizle</button>
           </div>
@@ -170,7 +178,7 @@ const ShareRow = ({ c }) => {
     if (token) copy(shareUrl(token));
   };
   const unshare = async () => {
-    if (!window.confirm(`"${c.name}" paylaşımı kaldırılsın mı? Bağlantıyı alanlar kuponu artık göremez.`)) return;
+    if (!(await confirmAction({ title: `"${c.name}" paylaşımı kaldırılsın mı?`, message: "Bağlantıyı alanlar kuponu artık göremez.", confirmText: "Paylaşımı Kaldır", tone: "warning" }))) return;
     setBusy(true);
     await unshareDraft(c);
     setBusy(false);
@@ -207,20 +215,24 @@ const ShareRow = ({ c }) => {
 };
 
 const SavedTab = ({ onOpened }) => {
-  const { drafts, draft, openDraft, deleteDraft } = useCoupon();
+  const { drafts, coupons, openDraft, deleteDraft } = useCoupon();
   if (!drafts.length) return <div className="flex-1 p-4"><div className="coupon-bubble coupon-bubble-in text-sm text-slate-300">Henüz kayıtlı taslak kuponunuz yok.</div></div>;
 
-  const open = (c) => {
-    if (draft.columns.length && draft.id !== c.id && !window.confirm(`"${c.name}" açılsın mı? Açık kupondaki kaydedilmemiş değişiklikler kaybolur.`)) return;
+  const open = async (c) => {
+    const busy = coupons[gameOf(c.game).id];
+    if (busy.columns.length && busy.id !== c.id
+      && !(await confirmAction({ title: `"${c.name}" açılsın mı?`, message: `Açık ${gameOf(c.game).label} kuponundaki kaydedilmemiş değişiklikler kaybolur.`, confirmText: "Aç", tone: "warning" }))) return;
     openDraft(c);
     onOpened();
   };
-  const remove = (c) => window.confirm(`"${c.name}" taslağı silinsin mi?`) && deleteDraft(c);
+  const remove = async (c) => {
+    if (await confirmAction({ title: `"${c.name}" taslağı silinsin mi?`, message: "Kayıtlı taslak kalıcı olarak silinir; paylaşım bağlantısı da çalışmaz.", confirmText: "Sil" })) deleteDraft(c);
+  };
 
   return (
     <div className="flex-1 overflow-y-auto p-3 space-y-2" data-testid="coupon-saved-list">
       {drafts.map((c) => (
-        <div key={c.id} data-testid={`coupon-saved-${c.id}`} className={`rounded-xl border p-3 ${draft.id === c.id ? "border-amber-500/60 bg-amber-500/5" : "border-slate-800 bg-slate-900/60"}`}>
+        <div key={c.id} data-testid={`coupon-saved-${c.id}`} className={`rounded-xl border p-3 ${coupons[gameOf(c.game).id].id === c.id ? "border-amber-500/60 bg-amber-500/5" : "border-slate-800 bg-slate-900/60"}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-100 truncate">{c.name}</p>

@@ -22,6 +22,9 @@
 - **Geriye Dönük Test**.
 - **Tema:** sağ üstteki anahtarla koyu (varsayılan) ya da açık tema; seçim tarayıcıda saklanır. Renkler
   `frontend/src/theme.css` değişkenlerinden gelir (açık temada slate ölçeği tersine döner).
+- **Onay çubuğu:** silme / yeniden üretme gibi işlemlerde tarayıcı penceresi yerine ekranın üst-ortasında yatay onay
+  çubuğu (`components/ConfirmBar.jsx`, `await confirmAction({ title, message, confirmText })`); Esc ya da dışarı
+  tıklamak vazgeçer.
 - **Kupon kutusu** (sağ alt, her sekmede): Toplu ID Sorgu, Örnek Tahminler ve Filtreleme sonuçlarından (Süper Loto
   sayfası dahil) kolon seçip kupona ekleme (en fazla 20 kolon; her oyunun ayrı açık kuponu, kutunun üstünde oyun seçici), hesaba taslak kaydetme, son çekilişe göre **Sonuç** (isabetler renkli),
   kuponu ve sonucu PDF / PNG / JPG olarak dışa aktarma, kayıtlı kuponu salt okunur bağlantıyla paylaşma.

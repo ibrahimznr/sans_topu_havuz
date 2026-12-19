@@ -144,3 +144,9 @@ html.light .coupon-bubble-in { background: #f1f5f9; }
 html.light .coupon-bubble-out { background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.35); }
 html.light .side nav, html.light .app-bg .overflow-y-auto, html.light .app-bg .overflow-x-auto { scrollbar-color: #cbd5e1 transparent; }
 html.light .side nav::-webkit-scrollbar-thumb { background: #cbd5e1; }
+
+/* Onay çubuğu (ConfirmBar): üstten kayarak iner */
+.confirm-drop { animation: confirm-drop .22s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes confirm-drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+.confirm-fade { animation: confirm-fade .18s ease both; }
+@keyframes confirm-fade { from { opacity: 0; } to { opacity: 1; } }

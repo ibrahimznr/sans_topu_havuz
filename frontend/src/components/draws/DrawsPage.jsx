@@ -6,6 +6,7 @@ import GameSwitch from "@/components/GameSwitch";
 import DrawEntry from "@/components/draws/DrawEntry";
 import StatsDashboard from "@/components/draws/StatsDashboard";
 import DrawList from "@/components/draws/DrawList";
+import { confirmAction } from "@/components/ConfirmBar";
 
 const GAME_KEY = "draws-game";
 
@@ -41,7 +42,7 @@ const DrawsPage = () => {
   }, [game.id]);
 
   const remove = async (id) => {
-    if (!window.confirm("Bu çekilişi silmek istediğinize emin misiniz?")) return;
+    if (!(await confirmAction({ title: "Bu çekiliş silinsin mi?", message: `${game.label} çekilişi listeden ve istatistiklerden çıkarılır.`, confirmText: "Sil" }))) return;
     try {
       await game.drawApi.delete(`/${id}`);
       toast.success("Çekiliş silindi");

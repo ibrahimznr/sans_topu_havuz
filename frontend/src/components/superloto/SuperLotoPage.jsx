@@ -10,6 +10,7 @@ import { ComboBalls } from "@/components/Ball";
 import NumberGrid from "@/components/NumberGrid";
 import ComboTable from "@/components/ComboTable";
 import { useCoupon, toColumn } from "@/context/CouponContext";
+import { confirmAction } from "@/components/ConfirmBar";
 
 // Tabloda seçilen satırları Süper Loto kuponuna ekler (kupona yalnızca sayılar gider, ID gitmez)
 const useCouponSelection = (rows) => {
@@ -322,7 +323,12 @@ const SuperLotoPage = () => {
   }, [stats, loadStats]);
 
   const generate = async () => {
-    if (stats.total_combinations && !window.confirm("Havuz yeniden üretilirse tüm sıra numaraları (ID'ler) değişir. Devam edilsin mi?")) return;
+    if (stats.total_combinations && !(await confirmAction({
+      title: "Süper Loto havuzu yeniden üretilsin mi?",
+      message: "Tüm sıra numaraları (ID'ler) değişir; eski ID'lerle yapılan sorgular yeni havuzda başka kolonlara denk gelir.",
+      confirmText: "Yeniden Üret",
+      tone: "warning",
+    }))) return;
     setGenerating(true);
     try {
       const { data } = await api.post("/generate", { num_combinations: TOTAL }, { timeout: 600000 });
@@ -337,7 +343,11 @@ const SuperLotoPage = () => {
   };
 
   const clear = async () => {
-    if (!window.confirm("Tüm Süper Loto kombinasyonlarını silmek istediğinize emin misiniz?")) return;
+    if (!(await confirmAction({
+      title: "Süper Loto havuzu silinsin mi?",
+      message: "50.063.860 kombinasyonun tamamı veritabanından silinir; yeniden üretilen havuzda ID'ler değişir.",
+      confirmText: "Havuzu Sil",
+    }))) return;
     setClearing(true);
     try {
       const { data } = await api.post("/clear");
