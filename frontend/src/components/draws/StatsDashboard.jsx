@@ -2,6 +2,7 @@ import { BarChart3, Flame, Snowflake, Hourglass, Trophy, Sigma, Link2 } from "lu
 import { Panel, Label } from "@/components/Panel";
 import { Ball } from "@/components/Ball";
 import FreqChart from "@/components/draws/FreqChart";
+import HeatMap from "@/components/draws/HeatMap";
 
 const Kpi = ({ icon: Icon, label, value, sub, testId }) => (
   <div className="panel p-5" data-testid={testId}>
@@ -60,6 +61,7 @@ const StatsDashboard = ({ game, stats }) => {
         <Kpi testId="kpi-least" icon={Snowflake} label="En Az Çıkan" value={low.number} sub={`${low.count} kez · %${low.percent}`} />
         <Kpi testId="kpi-avg-sum" icon={Sigma} label="Ort. Toplam" value={stats.avg_sum} sub={`Ort. tek sayı: ${stats.avg_odd} / ${game.pick}${extra}`} />
       </div>
+      <HeatMap game={game} stats={stats} />
       <Panel testId="frequency-section" title="Sayı Frekansları"
         desc={game.bonusMax ? `Ana sayılar (1–${game.max}) ve artı top (1–${game.bonusMax}) kaç kez çıktı` : `Sayılar (1–${game.max}) kaç kez çıktı`} icon={BarChart3} delay={160}>
         {game.bonusMax ? (
