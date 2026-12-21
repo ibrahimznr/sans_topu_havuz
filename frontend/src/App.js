@@ -86,10 +86,10 @@ function App() {
       <Toaster theme={theme} position="top-right" richColors />
       <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex-1 min-w-0">
-      <Header total={total} onClear={clear} clearing={clearing} tab={tab} onMenu={() => setMenuOpen(true)} theme={theme} onToggleTheme={toggleTheme} />
+      <Header tab={tab} onMenu={() => setMenuOpen(true)} theme={theme} onToggleTheme={toggleTheme} />
       {TABS.find((t) => t.id === tab)?.soon ? <ComingSoonPage key={tab} tab={TABS.find((t) => t.id === tab)} /> : tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : tab === "superloto" ? <SuperLotoPage /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
-        <Hero stats={stats} onGenerate={generate} generating={generating} />
+        <Hero stats={stats} onGenerate={generate} generating={generating} onClear={clear} clearing={clearing} />
         <IdSearch total={total} resetKey={resetKey} />
         <FilterPanel total={total} resetKey={resetKey} />
         <Samples total={total} resetKey={resetKey} />

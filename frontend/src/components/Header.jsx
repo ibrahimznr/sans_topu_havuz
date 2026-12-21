@@ -1,8 +1,8 @@
-import { Trash2, Loader2, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { TABS } from "@/components/Sidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 
-const Header = ({ total, onClear, clearing, tab, onMenu, theme, onToggleTheme }) => {
+const Header = ({ tab, onMenu, theme, onToggleTheme }) => {
   const current = TABS.find((t) => t.id === tab);
   return (
     <header data-testid="app-header" className="sticky top-0 z-30 glass border-b border-slate-800/80">
@@ -24,12 +24,6 @@ const Header = ({ total, onClear, clearing, tab, onMenu, theme, onToggleTheme })
             </span>
             MongoDB Aktif
           </span>
-          {tab === "sans" && (
-            <button data-testid="clear-cache-button" onClick={onClear} disabled={clearing || total === 0} className="btn btn-danger" aria-label="Önbelleği Temizle">
-              {clearing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-              <span className="hidden xl:inline">Önbelleği Temizle</span>
-            </button>
-          )}
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         </div>
       </div>
