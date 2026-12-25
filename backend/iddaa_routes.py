@@ -12,11 +12,12 @@ from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Callable, Dict, List, Literal, Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from coupons_routes import EXPORT_TYPES, ExportFormat, file_stem
+from iddaa_excel import MAX_BYTES, XLSX_MIME, build_template, read_rows
 from iddaa_render import render_iddaa
 
 MAX_MATCHES = 500
@@ -203,6 +204,17 @@ class IddaaCouponIn(Strict):
         return v
 
 
+FIELD_LABELS = {"league": "Lig", "home": "Ev sahibi", "away": "Deplasman", "match_date": "Tarih", "predictions": "Tahmin"}
+
+
+def _validation_text(e: ValidationError) -> str:
+    err = e.errors()[0]
+    if err["type"] == "value_error":
+        return err["msg"].replace("Value error, ", "")
+    field = FIELD_LABELS.get(str(err["loc"][0]) if err["loc"] else "", "Satır")
+    return f"{field}: geçersiz ya da çok uzun değer"
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -321,6 +333,48 @@ def make_iddaa_router(db, current_user: Callable) -> APIRouter:
         m = {"id": str(uuid.uuid4()), "user_id": u["id"], **body.doc(), "result": None, "created_at": _now()}
         await matches.insert_one(dict(m))
         return public_match(m)
+
+    # ---- Excel ile toplu maç ----
+    @router.get("/matches/import-template")
+    async def import_template():
+        """Boş şablon; kullanıcı verisi içermediği için giriş istemez."""
+        data = await asyncio.to_thread(build_template, MARKETS)
+        return Response(data, media_type=XLSX_MIME, headers={"Content-Disposition": "attachment; filename=iddaa_mac_sablonu.xlsx"})
+
+    @router.post("/matches/import-excel")
+    async def import_excel(file: UploadFile = File(...), u: dict = Depends(current_user)):
+        """Geçerli satırları ekler; hatalı ve zaten kayıtlı satırları nedenleriyle döner."""
+        data = await file.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            raise HTTPException(400, "Dosya en fazla 5 MB olabilir.")
+        try:
+            rows, unknown = await asyncio.to_thread(read_rows, data, MARKETS)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if not rows:
+            raise HTTPException(400, "Dosyada maç satırı bulunamadı.")
+        saved = await matches.find({"user_id": u["id"]}, {"_id": 0, "code": 1, "match_date": 1}).to_list(None)
+        seen, room = {(m["code"], m["match_date"]) for m in saved}, MAX_MATCHES - len(saved)
+        docs, errors = [], []
+        for no, text, body, error in rows:
+            if not error:
+                try:
+                    d = MatchIn(**body).doc()
+                    key = (d["code"], d["match_date"])
+                    if key in seen:
+                        error = f"Bu tarihte {d['code']} kodlu bir maç zaten kayıtlı"
+                    elif len(docs) >= room:
+                        error = f"En fazla {MAX_MATCHES} maç saklanabilir"
+                    else:
+                        seen.add(key)
+                        docs.append({"id": str(uuid.uuid4()), "user_id": u["id"], **d, "result": None, "created_at": _now()})
+                except ValidationError as e:
+                    error = _validation_text(e)
+            if error:
+                errors.append({"line": no, "text": text, "error": error})
+        if docs:
+            await matches.insert_many(docs)
+        return {"added": len(docs), "total": len(rows), "errors": errors, "unknown_columns": unknown}
 
     @router.put("/matches/{match_id}")
     async def update_match(match_id: str, body: MatchIn, u: dict = Depends(current_user)):

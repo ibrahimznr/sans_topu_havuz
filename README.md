@@ -25,6 +25,9 @@
   Çifte Şans, 1,5 / 2,5 / 3,5 Alt-Üst, Karşılıklı Gol, İlk Yarı, İY/MS, Toplam Gol ve serbest metinli "Diğer". Oranlara
   dokunarak kupon oluşturulur (her maçtan bir tahmin, en fazla 20 maç; ad ve tutar isteğe bağlı), PDF / PNG / JPG olarak
   indirilir, `/?iddaa=…` salt okunur bağlantısıyla paylaşılır. Kupon, oluşturulduğu andaki oranı saklar.
+  Maçlar **Excel** ile toplu da yüklenir: Maç Ekle panelinden şablon indirilir (her satır bir maç, her oran ayrı sütun,
+  en fazla 500 satır; sütunlar başlığa göre okunur), hatalı ve zaten kayıtlı satırlar nedenleriyle listelenir
+  (`backend/iddaa_excel.py`).
 - **İddaa › Maç Sonuçları:** skorlar elle girilir (ilk yarı isteğe bağlı; ertelenen/iptal maçın oranı 1,00), tahminler
   kendiliğinden sonuçlanır ("Diğer" elle işaretlenir) ve sonuç kuponu oluşur. Kaydetme ve kupon oluşturma giriş ister;
   maçlar ve kuponlar yalnız sahibine görünür. Uçlar `/api/iddaa` (`backend/iddaa_routes.py`, `iddaa_render.py`),

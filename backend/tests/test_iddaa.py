@@ -1,4 +1,6 @@
 """/api/iddaa entegrasyon testleri (çalışan backend gerekir). Hesaplar çalışma anında üretilir, sonda silinir."""
+import datetime as dt
+import io
 import os
 import secrets
 import sys
@@ -7,10 +9,12 @@ import uuid
 import pytest
 import requests
 from dotenv import load_dotenv
+from openpyxl import Workbook, load_workbook
 from pymongo import MongoClient
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from iddaa_routes import outcome, summarize  # noqa: E402
+from iddaa_excel import odd_columns  # noqa: E402
+from iddaa_routes import MARKETS, outcome, summarize  # noqa: E402
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 BASE = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8002").rstrip("/")
@@ -181,3 +185,75 @@ def test_share(user):
     assert requests.get(f"{API}/shared/{token}/export?result=true").status_code == 400
     requests.delete(url, headers=user)
     assert requests.get(f"{API}/shared/{token}").status_code == 404
+
+
+# ---- Excel ----
+def template():
+    r = requests.get(f"{API}/matches/import-template")
+    assert r.status_code == 200
+    return load_workbook(io.BytesIO(r.content))
+
+
+def upload(h, wb):
+    out = wb
+    if not isinstance(wb, bytes):
+        buf = io.BytesIO()
+        wb.save(buf)
+        out = buf.getvalue()
+    return requests.post(f"{API}/matches/import-excel", headers=h, files={"file": ("maclar.xlsx", out)})
+
+
+def fill(wb, *rows):
+    ws = wb["Maçlar"]
+    col = {c.value: c.column for c in ws[1]}
+    for i, row in enumerate(rows, 2):
+        for k, v in row.items():
+            ws.cell(i, col[k]).value = v
+    return wb
+
+
+def xl(code, **kw):
+    return {"Kupon Kodu": code, "Ev Sahibi": "A", "Deplasman": "B", "Tarih": "26.12.2026", **kw}
+
+
+def test_excel_template_and_import(user):
+    wb = template()
+    heads = [c.value for c in wb["Maçlar"][1]]
+    assert len(set(heads)) == len(heads) and all(t in heads for _, _, t in odd_columns(MARKETS))
+    assert upload(user, wb).status_code == 400  # boş şablon: maç satırı yok (örnek içe aktarılmaz)
+    every_odd = {t: 1.5 + i / 100 for i, (_, _, t) in enumerate(odd_columns(MARKETS))}
+    r = upload(user, fill(wb, xl(20001, Lig="Test Ligi", Saat=dt.time(19, 30), Tarih=dt.datetime(2026, 12, 26), **every_odd),
+                          xl("20002", Saat="21:45", **{"MS 1": "1,85", "Diğer 1 Tahmin": "Korner 9,5 Üst", "Diğer 1 Oran": 1.6})))
+    assert r.status_code == 200, r.text
+    assert (r.json()["added"], r.json()["errors"], r.json()["unknown_columns"]) == (2, [], [])
+    a, b = sorted(requests.get(f"{API}/matches", headers=user).json(), key=lambda m: m["code"])
+    assert (a["code"], a["league"], a["match_date"], a["match_time"]) == ("20001", "Test Ligi", "2026-12-26", "19:30")
+    assert {(p["market"], p["pick"]): p["odd"] for p in a["predictions"]} == {(m, p): round(every_odd[t], 2) for m, p, t in odd_columns(MARKETS)}
+    assert b["match_time"] == "21:45" and [(p["market"], p["pick"], p["odd"]) for p in b["predictions"]] == [("MS", "1", 1.85), ("DIGER", "Korner 9,5 Üst", 1.6)]
+
+
+def test_excel_row_errors(user):
+    add(user, "30001")
+    rows = [xl(30001), xl("12A"), xl(30002, **{"Ev Sahibi": None}), xl(30003, Tarih="yarın"), xl(30004, Saat="25:00"),
+            xl(30005, **{"MS 1": "abc"}), xl(30006, **{"MS 1": dt.datetime(1985, 1, 1)}), xl(30007, **{"MS 1": 0.5}),
+            xl(30008, **{"Diğer 2 Oran": 2}), xl(30009, Deplasman="a"), xl(30010, Lig="x" * 61), xl(30011), xl(30011)]
+    d = upload(user, fill(template(), *rows)).json()
+    assert d["added"] == 1 and d["total"] == len(rows)
+    assert [e["line"] for e in d["errors"]] == [*range(2, 13), 14]
+    assert all(e["error"] and "should" not in e["error"].lower() for e in d["errors"]), d
+
+
+def test_excel_file_errors_and_headers(user):
+    assert requests.post(f"{API}/matches/import-excel", files={"file": ("a.xlsx", b"x")}).status_code == 401
+    assert upload(user, b"excel degil").status_code == 400
+    wb = Workbook()
+    wb.active.append(["a", "b"])
+    assert "Başlık" in upload(user, wb).json()["detail"]
+    # Sıra farklı, küçük harfli başlık ve tanınmayan sütun
+    wb = Workbook()
+    wb.active.append(["tarih", "deplasman", "ev sahibi", "KOD", "ms x", "Hakem"])
+    wb.active.append(["2026-12-26", "B", "A", 40001, 3.2, "Test"])
+    d = upload(user, wb).json()
+    assert d["added"] == 1 and d["unknown_columns"] == ["Hakem"]
+    m = requests.get(f"{API}/matches", headers=user).json()[0]
+    assert (m["home"], m["away"], m["predictions"][0]["pick"]) == ("A", "B", "X")

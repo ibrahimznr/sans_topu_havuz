@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { downloadBlob } from "@/lib/api";
 import { Label } from "@/components/Panel";
 
-const apiError = async (err, fallback) => {
+export const apiError = async (err, fallback) => {
   let d = err.response?.data;
   if (d instanceof Blob) {
     try { d = JSON.parse(await d.text()); } catch { d = null; }

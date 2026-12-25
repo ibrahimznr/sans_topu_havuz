@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Panel, Label } from "@/components/Panel";
 import { AuthForm } from "@/components/coupon/CouponDock";
 import { confirmAction } from "@/components/ConfirmBar";
+import ExcelImport from "@/components/iddaa/ExcelImport";
 import MatchForm from "@/components/iddaa/MatchForm";
 import { CouponCard } from "@/components/iddaa/IddaaSlip";
 import { CUSTOM, MARKETS, MAX_SELECTIONS, fmtMoney, fmtOdd, fmtWhen, marketLabel, parseDecimal, useIddaa } from "@/lib/iddaa";
@@ -139,6 +140,7 @@ const IddaaPage = ({ onResults }) => {
 
       <div ref={formRef} className="scroll-mt-20">
         <Panel testId="iddaa-form-panel" title={editing ? "Maçı Düzenle" : "Maç Ekle"} desc={editing ? "Oran değişikliği daha önce oluşturduğunuz kuponları etkilemez." : undefined} icon={CalendarPlus}>
+          {!editing && <ExcelImport user={user} send={send} onNeedAuth={() => setNeedAuth(true)} />}
           <MatchForm key={editing?.id || "new"} match={editing} onSubmit={saveMatch} onCancel={editing ? () => setEditing(null) : null} />
         </Panel>
       </div>
