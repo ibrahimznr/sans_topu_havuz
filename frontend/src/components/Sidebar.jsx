@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins, Trophy, Goal, ClipboardCheck } from "lucide-react";
+import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins, Trophy, Goal, ClipboardCheck, LayoutDashboard } from "lucide-react";
 
 export const TABS = [
+  { id: "dashboard", label: "Dashboard", desc: "Genel bakış", icon: LayoutDashboard },
+  { id: "iddaa", label: "Maçlar & Kupon", desc: "Oran ve tahminler", icon: Goal, group: "iddaa" },
+  { id: "iddaaresults", label: "Maç Sonuçları", desc: "Skorlar & sonuç kuponu", icon: ClipboardCheck, group: "iddaa" },
   { id: "kazikazan", label: "Kazı Kazan", desc: "Hazırlanıyor", icon: Coins, soon: true },
   { id: "sans", label: "Şans Topu", desc: "Kombinasyon havuzu", icon: Dice5, group: "games" },
   { id: "sayisal", label: "Çılgın Sayısal Loto", desc: "Hazırlanıyor", icon: Sparkles, group: "games", soon: true },
   { id: "superloto", label: "Süper Loto", desc: "Kombinasyon havuzu", icon: Gem, group: "games" },
   { id: "onnumara", label: "On Numara", desc: "Hazırlanıyor", icon: Grid3x3, group: "games", soon: true },
   { id: "millipiyango", label: "Milli Piyango", desc: "Hazırlanıyor", icon: Ticket, group: "games", soon: true },
-  { id: "iddaa", label: "Maçlar & Kupon", desc: "Oran ve tahminler", icon: Goal, group: "iddaa" },
-  { id: "iddaaresults", label: "Maç Sonuçları", desc: "Skorlar & sonuç kuponu", icon: ClipboardCheck, group: "iddaa" },
   { id: "ids", label: "Otomatik ID Üreteci", desc: "Hedef ortalamalı ID", icon: Hash },
   { id: "draws", label: "Çekilişler", desc: "Eşleşme & istatistik", icon: BarChart3 },
   { id: "bulk", label: "Toplu ID Sorgu", desc: "Ard arda ID eşleştirme", icon: ScanSearch },
