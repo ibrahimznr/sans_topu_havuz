@@ -27,6 +27,10 @@ export const authApi = withAuth(axios.create({ baseURL: `${process.env.REACT_APP
 
 export const couponApi = withAuth(axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/coupons` }));
 
+export const iddaaApi = withAuth(axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/iddaa` }));
+export const sharedIddaaApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/iddaa/shared` });
+export const iddaaShareUrl = (token) => `${window.location.origin}/?iddaa=${encodeURIComponent(token)}`;
+
 // Paylaşılan kupon: giriş gerektirmez, Authorization eklenmez
 export const sharedApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/coupons/shared` });
 export const shareUrl = (token) => `${window.location.origin}/?kupon=${encodeURIComponent(token)}`;

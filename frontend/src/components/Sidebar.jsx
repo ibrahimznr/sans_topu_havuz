@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins } from "lucide-react";
+import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins, Trophy, Goal, ClipboardCheck } from "lucide-react";
 
 export const TABS = [
   { id: "kazikazan", label: "Kazı Kazan", desc: "Hazırlanıyor", icon: Coins, soon: true },
@@ -8,6 +8,8 @@ export const TABS = [
   { id: "superloto", label: "Süper Loto", desc: "Kombinasyon havuzu", icon: Gem, group: "games" },
   { id: "onnumara", label: "On Numara", desc: "Hazırlanıyor", icon: Grid3x3, group: "games", soon: true },
   { id: "millipiyango", label: "Milli Piyango", desc: "Hazırlanıyor", icon: Ticket, group: "games", soon: true },
+  { id: "iddaa", label: "Maçlar & Kupon", desc: "Oran ve tahminler", icon: Goal, group: "iddaa" },
+  { id: "iddaaresults", label: "Maç Sonuçları", desc: "Skorlar & sonuç kuponu", icon: ClipboardCheck, group: "iddaa" },
   { id: "ids", label: "Otomatik ID Üreteci", desc: "Hedef ortalamalı ID", icon: Hash },
   { id: "draws", label: "Çekilişler", desc: "Eşleşme & istatistik", icon: BarChart3 },
   { id: "bulk", label: "Toplu ID Sorgu", desc: "Ard arda ID eşleştirme", icon: ScanSearch },
@@ -15,7 +17,7 @@ export const TABS = [
 ];
 
 // Menü grupları: grubu olan sekmeler başlığın altında listelenir.
-export const GROUPS = { games: { label: "Şans Oyunları", icon: Clover } };
+export const GROUPS = { games: { label: "Şans Oyunları", icon: Clover }, iddaa: { label: "İddaa", icon: Trophy } };
 const GROUP_STORE = "sidebar-groups-closed";
 
 const NavItem = ({ t, active, collapsed, onClick }) => (

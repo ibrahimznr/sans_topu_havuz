@@ -1,6 +1,6 @@
 # Kolon Havuzu
 
-Şans oyunları (Şans Topu, Süper Loto) için kombinasyon havuzu, çekiliş analizi ve kupon aracı: FastAPI + MongoDB backend, React (CRA + CRACO, Tailwind, shadcn/ui) frontend.
+Şans oyunları (Şans Topu, Süper Loto, İddaa) için kombinasyon havuzu, çekiliş analizi, tahmin ve kupon aracı: FastAPI + MongoDB backend, React (CRA + CRACO, Tailwind, shadcn/ui) frontend.
 
 ## Özellikler
 
@@ -21,6 +21,14 @@
 - **Toplu ID Sorgu:** oyun seçiciyle Şans Topu ya da Süper Loto havuzunda en fazla 50.000 ID'yi sırayla sorgulama
   (her oyunun listesi ayrı), havuzda olmayan ID'ler, sık geçen sayılar, Excel / metin çıktısı, seçilen kolonları o
   oyunun kuponuna ekleme. Süper Loto ucu: `POST /api/superloto/bulk-lookup` (+ `/export-excel`).
+- **İddaa › Maçlar & Kupon:** maçlar (resmî kupon kodu, lig, takımlar, tarih/saat) ve oranlar elle girilir: Maç Sonucu,
+  Çifte Şans, 1,5 / 2,5 / 3,5 Alt-Üst, Karşılıklı Gol, İlk Yarı, İY/MS, Toplam Gol ve serbest metinli "Diğer". Oranlara
+  dokunarak kupon oluşturulur (her maçtan bir tahmin, en fazla 20 maç; ad ve tutar isteğe bağlı), PDF / PNG / JPG olarak
+  indirilir, `/?iddaa=…` salt okunur bağlantısıyla paylaşılır. Kupon, oluşturulduğu andaki oranı saklar.
+- **İddaa › Maç Sonuçları:** skorlar elle girilir (ilk yarı isteğe bağlı; ertelenen/iptal maçın oranı 1,00), tahminler
+  kendiliğinden sonuçlanır ("Diğer" elle işaretlenir) ve sonuç kuponu oluşur. Kaydetme ve kupon oluşturma giriş ister;
+  maçlar ve kuponlar yalnız sahibine görünür. Uçlar `/api/iddaa` (`backend/iddaa_routes.py`, `iddaa_render.py`),
+  koleksiyonlar `iddaa_matches`, `iddaa_coupons`. Bahis türleri `frontend/src/lib/iddaa.js` ile aynı tutulmalıdır.
 - **Geriye Dönük Test**.
 - **Tema:** sağ üstteki anahtarla koyu (varsayılan) ya da açık tema; seçim tarayıcıda saklanır. Renkler
   `frontend/src/theme.css` değişkenlerinden gelir (açık temada slate ölçeği tersine döner).

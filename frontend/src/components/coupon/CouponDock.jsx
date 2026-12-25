@@ -11,7 +11,7 @@ import { confirmAction } from "@/components/ConfirmBar";
 
 const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-const AuthForm = ({ onDone, onCancel }) => {
+export const AuthForm = ({ onDone, onCancel, purpose = "Taslak kuponlarınızı hesabınıza kaydetmek için" }) => {
   const { authenticate } = useCoupon();
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
@@ -36,7 +36,7 @@ const AuthForm = ({ onDone, onCancel }) => {
   return (
     <form data-testid="coupon-auth-form" onSubmit={submit} className="space-y-3">
       <div className="coupon-bubble coupon-bubble-in text-sm text-slate-300">
-        Taslak kuponlarınızı hesabınıza kaydetmek için {mode === "register" ? "hesap oluşturun" : "giriş yapın"}.
+        {purpose} {mode === "register" ? "hesap oluşturun" : "giriş yapın"}.
       </div>
       <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-900/70 border border-slate-800 text-xs font-semibold">
         {[["login", "Giriş Yap"], ["register", "Kayıt Ol"]].map(([m, t]) => (
@@ -142,7 +142,7 @@ const DraftTab = ({ onNeedAuth }) => {
   );
 };
 
-const copyText = async (text) => {
+export const copyText = async (text) => {
   try {
     await navigator.clipboard.writeText(text);
     return true;

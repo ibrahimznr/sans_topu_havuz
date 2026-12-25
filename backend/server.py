@@ -17,6 +17,7 @@ from draws_routes import make_draws_router
 from backtest_routes import make_backtest_router
 from auth_routes import make_auth, secret_key
 from coupons_routes import make_coupons_router
+from iddaa_routes import make_iddaa_router
 from superloto import make_superloto_router
 from superloto_draws import make_superloto_draws_router
 import random
@@ -308,6 +309,7 @@ app.include_router(make_backtest_router(db))
 auth_router, current_user = make_auth(db)
 app.include_router(auth_router)
 app.include_router(make_coupons_router(db, current_user))
+app.include_router(make_iddaa_router(db, current_user))
 superloto_router = make_superloto_router(db)
 app.include_router(superloto_router)
 app.include_router(make_superloto_draws_router(db, superloto_router.pool_state))
