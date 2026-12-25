@@ -6,6 +6,8 @@
 
 - **Dashboard** (açılış sayfası): iddaa maç ve kupon özeti, oyunların havuzu, son çekilişi ve öne çıkan sayıları,
   taslak kuponlar ve araçlara kısayollar. Hesaba ait bölümler giriş ister.
+- **Yönetim paneli** (`/admin`): kullanıcılar ve oynadıkları oyunlar, canlı ziyaretçi hareketleri, banner, hikâye,
+  kampanya, site ayarları ve yasal metinler. Ayrıntı: "Yönetim paneli".
 - **Oyun Dashboard** (Şans Oyunları grubunda): Otomatik ID Üreteci, Çekilişler, Toplu ID Sorgu ve Geriye Dönük Test
   buradan açılır (menüde ayrı satırları yoktur; `Sidebar.jsx` `TABS` içinde `parent: "gamesdash"`).
 - **Online Oyunlar:** 101 Okey, Tavla ve Satranç için menüde yer tutucu sayfalar ("Hazırlanıyor"); oyunlar henüz yok.
@@ -89,6 +91,26 @@ yarn start
   Uçlar: `POST|DELETE /api/coupons/{id}/share` (sahibi), `GET /api/coupons/shared/{anahtar}` ve `.../export`,
   `.../result-export` (girişsiz).
 
+## Yönetim paneli
+
+Adres: http://localhost:3002/admin. Yalnızca `users.is_admin` hesapları girer; tüm `/api/admin` uçları bunu sunucuda denetler.
+İlk yöneticiyi siz belirlersiniz (e-postayı ve yeni hesapsa şifreyi sorar, hiçbir yere yazmaz):
+```powershell
+cd backend
+.\venv\Scripts\python.exe -m scripts.create_admin          # --list: yöneticileri gösterir
+```
+Sonraki yöneticiler panelden (Kullanıcılar › hesap › Yönetici yap) eklenir.
+
+- **Kullanıcılar:** arama, kayıtlı kuponlardan çıkarılan oyunlar, engelleme, yönetici yetkisi, silme (kupon, iddaa ve katılım
+  kayıtlarıyla birlikte). Kimse kendi yetkisini kaldıramaz; yönetici hesabı önce yetkisi kaldırılmadan silinemez.
+- **Canlı hareketler:** site sekme ömürlü rastgele bir anahtarla açılan sayfaları ve banner/hikâye/kampanya tıklamalarını
+  `POST /api/site/track` ile bildirir. IP, hesap ya da tarayıcı dökümü saklanmaz; kayıtlar 30 gün sonra silinir. Ayarlar'dan kapatılır.
+- **Banner, hikâye, kampanya:** başlangıç/bitiş zamanı, sıra ve yayın durumu; görseller WebP'ye çevrilip Mongo'da
+  (`site_media`) tutulur, EXIF silinir. Kampanyaya üye katılımı isteğe bağlıdır.
+- **Yasal metinler:** taslak → yayın; yayınlanan sürüm değişmez (`/?metin=aydinlatma|sozlesme|gizlilik`). Aydınlatma metni ve
+  sözleşme yayındaysa kayıtta ayrı ayrı işaretlenir, onaylanan sürüm `user_consents` içinde saklanır. Metinlerin hukuki
+  içeriği programla gelmez; `[DOLDURULACAK …]` alanı kalan metin yayınlanamaz. Mevcut üyelere yeniden onay sorulmaz.
+
 ## Testler
 
 Testler **entegrasyon testidir**: çalışan backend'e (`REACT_APP_BACKEND_URL`, varsayılan `http://localhost:8002`) HTTP ile
@@ -106,10 +128,15 @@ Not: `tests/test_kombinasyonlar.py` havuzu silip yeniden üretir (`/clear` + `/g
 testi yalnızca `$env:SUPERLOTO_TEST_GENERATE = "1"` ile çalışır. `--reload` ile çalışan backend test dosyası
 değişince yeniden başlar ve havuzu birkaç saniye yeniden yükler.
 `tests/test_superloto_draws.py` yalnızca kendi eklediği 2099 tarihli çekilişleri siler.
+`tests/test_admin.py` site ayarlarını ve metinleri değiştirdiği için yalnızca adı `_test` ile biten bir veritabanına bağlı
+backend'le çalışır (aksi halde atlanır): backend'i ve pytest'i `$env:DB_NAME = "sans_topu_havuz_test"` ile, ayrı bir portta açın.
+Gerçek veritabanında aydınlatma metni ya da sözleşme yayındaysa hesap açan diğer testler de kayıt onayı eksik diye başarısız olur;
+onları da test veritabanında çalıştırın.
 Yalnızca belirli dosyaları çalıştırmak için: `... -m pytest tests/test_coupons.py tests/test_draws.py -q`
 
 ## Veri
 
 Veritabanı boş başlar; "278.256 Benzersiz Üret" yeni bir havuz üretir. Artı toplar rastgele seçildiği için her
 üretimde ID → kolon eşleşmesi değişir. Koleksiyonlar: `kombinasyon_chunks`, `kombinasyon_meta`, `draws`, `id_batches`,
-`users`, `coupons`.
+`users`, `coupons`, `site_banners`, `site_stories`, `site_campaigns`, `campaign_joins`, `site_media`, `site_settings`,
+`legal_drafts`, `legal_versions`, `user_consents`, `visitor_sessions`, `admin_log`.

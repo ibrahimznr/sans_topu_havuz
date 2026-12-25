@@ -21,10 +21,17 @@ import GamesDashboardPage from "@/components/dashboard/GamesDashboardPage";
 import IddaaPage from "@/components/iddaa/IddaaPage";
 import IddaaResultsPage from "@/components/iddaa/IddaaResultsPage";
 import CouponDock from "@/components/coupon/CouponDock";
+import { SiteProvider, useSite } from "@/context/SiteContext";
+import SiteFooter from "@/components/site/SiteFooter";
 import { CouponProvider } from "@/context/CouponContext";
 import { confirmAction } from "@/components/ConfirmBar";
 
 const EMPTY = { total_combinations: 0, unique_five_combos: 0, generated_at: null };
+
+const Announcement = () => {
+  const { settings } = useSite();
+  return settings.announcement ? <p data-testid="site-announcement" className="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-ink break-words">{settings.announcement}</p> : null;
+};
 
 function App() {
   const { theme, toggle: toggleTheme } = useTheme();
@@ -85,12 +92,14 @@ function App() {
   const total = stats.total_combinations;
 
   return (
+    <SiteProvider page={tab}>
     <CouponProvider>
     <div className="app-bg min-h-screen text-slate-200 flex">
       <Toaster theme={theme} position="top-right" richColors />
       <Sidebar tab={tab} onTab={setTab} collapsed={collapsed} onToggle={toggleCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex-1 min-w-0">
       <Header tab={tab} onTab={setTab} onMenu={() => setMenuOpen(true)} theme={theme} onToggleTheme={toggleTheme} />
+      <Announcement />
       {TABS.find((t) => t.id === tab)?.soon ? <ComingSoonPage key={tab} tab={TABS.find((t) => t.id === tab)} /> : tab === "dashboard" ? <DashboardPage onTab={setTab} /> : tab === "gamesdash" ? <GamesDashboardPage onTab={setTab} /> : tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : tab === "superloto" ? <SuperLotoPage /> : tab === "iddaa" ? <IddaaPage onResults={() => setTab("iddaaresults")} /> : tab === "iddaaresults" ? <IddaaResultsPage onMatches={() => setTab("iddaa")} /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
         <Hero stats={stats} onGenerate={generate} generating={generating} onClear={clear} clearing={clearing} />
@@ -100,10 +109,12 @@ function App() {
         <ExportRules total={total} />
       </main>
       )}
+      <SiteFooter />
       </div>
       <CouponDock />
     </div>
     </CouponProvider>
+    </SiteProvider>
   );
 }
 

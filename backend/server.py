@@ -18,6 +18,8 @@ from backtest_routes import make_backtest_router
 from auth_routes import make_auth, secret_key
 from coupons_routes import make_coupons_router
 from iddaa_routes import make_iddaa_router
+from admin_routes import make_admin_router
+from site_routes import ensure_site_indexes, make_site_router
 from superloto import make_superloto_router
 from superloto_draws import make_superloto_draws_router
 import random
@@ -117,6 +119,7 @@ async def load_from_db():
     await db.users.create_index("email", unique=True)
     await db.coupons.create_index([("user_id", 1), ("updated_at", -1)])
     await db.coupons.create_index("share_token", unique=True, partialFilterExpression={"share_token": {"$type": "string"}})
+    await ensure_site_indexes(db)
     meta = await db.kombinasyon_meta.find_one({"_id": "meta"})
     if not meta:
         return
@@ -310,6 +313,8 @@ auth_router, current_user = make_auth(db)
 app.include_router(auth_router)
 app.include_router(make_coupons_router(db, current_user))
 app.include_router(make_iddaa_router(db, current_user))
+app.include_router(make_site_router(db, current_user))
+app.include_router(make_admin_router(db, current_user))
 superloto_router = make_superloto_router(db)
 app.include_router(superloto_router)
 app.include_router(make_superloto_draws_router(db, superloto_router.pool_state))

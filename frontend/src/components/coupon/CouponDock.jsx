@@ -7,6 +7,8 @@ import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
 import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import ResultTab from "@/components/coupon/ResultTab";
 import ExportButtons from "@/components/coupon/ExportButtons";
+import { useSite } from "@/context/SiteContext";
+import { legalUrl } from "@/lib/site";
 import { confirmAction } from "@/components/ConfirmBar";
 
 const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -18,12 +20,16 @@ export const AuthForm = ({ onDone, onCancel, purpose = "Taslak kuponlarınızı 
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const { legal, settings } = useSite();
+  const texts = legal.filter((l) => l.kind === "aydinlatma" || l.kind === "sozlesme");
+  const [accepted, setAccepted] = useState({}); // tür → onaylanan sürüm
+  const closed = mode === "register" && !settings.registration_open;
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     try {
-      await authenticate(mode, mode === "register" ? { email, password, name: name || null } : { email, password });
+      await authenticate(mode, mode === "register" ? { email, password, name: name || null, accepted } : { email, password });
       setPassword("");
       onDone?.();
     } catch (err) {
@@ -50,9 +56,17 @@ export const AuthForm = ({ onDone, onCancel, purpose = "Taslak kuponlarınızı 
       <input data-testid="coupon-auth-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-posta" className="field w-full" autoComplete="email" />
       <input data-testid="coupon-auth-password" type="password" required minLength={mode === "register" ? 8 : 1} value={password} onChange={(e) => setPassword(e.target.value)}
         placeholder={mode === "register" ? "Şifre (en az 8 karakter)" : "Şifre"} className="field w-full" autoComplete={mode === "register" ? "new-password" : "current-password"} />
+      {mode === "register" && texts.map((t) => (
+        <label key={t.kind} className="flex items-start gap-2 text-xs text-slate-300 leading-relaxed">
+          <input type="checkbox" required data-testid={`coupon-auth-accept-${t.kind}`} checked={accepted[t.kind] === t.version} className="mt-0.5 h-4 w-4 accent-amber-500 shrink-0"
+            onChange={(e) => setAccepted((a) => ({ ...a, [t.kind]: e.target.checked ? t.version : 0 }))} />
+          <span><a href={legalUrl(t.kind)} target="_blank" rel="noreferrer" className="font-semibold text-amber-300 underline underline-offset-2">{t.title}</a> metnini {t.kind === "aydinlatma" ? "okudum." : "okudum ve kabul ediyorum."}</span>
+        </label>
+      ))}
+      {closed && <p className="text-sm text-amber-300" data-testid="coupon-auth-closed">Yeni üyelik şu anda kapalı.</p>}
       <div className="flex gap-2">
         {onCancel && <button type="button" onClick={onCancel} className="btn btn-ghost flex-1 justify-center">Vazgeç</button>}
-        <button data-testid="coupon-auth-submit" type="submit" disabled={busy} className="btn btn-primary flex-1 justify-center">
+        <button data-testid="coupon-auth-submit" type="submit" disabled={busy || closed} className="btn btn-primary flex-1 justify-center">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} {mode === "register" ? "Kayıt Ol" : "Giriş Yap"}
         </button>
       </div>

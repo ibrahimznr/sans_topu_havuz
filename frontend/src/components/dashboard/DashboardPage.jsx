@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, BarChart3, FlaskConical, Hash, Loader2, ScanSearch, Ticket, Trophy } from "lucide-react";
+import Banners from "@/components/site/Banners";
+import Campaigns from "@/components/site/Campaigns";
+import Stories from "@/components/site/Stories";
+import { useSite } from "@/context/SiteContext";
 import { Panel, Label } from "@/components/Panel";
 import { ComboBalls } from "@/components/Ball";
 import { StateBadge } from "@/components/iddaa/IddaaSlip";
@@ -155,9 +159,14 @@ const TOOLS = [
   { id: "test", label: "Geriye Dönük Test", icon: FlaskConical },
 ];
 
-const DashboardPage = ({ onTab }) => (
+const DashboardPage = ({ onTab }) => {
+  const { banners, stories, campaigns } = useSite();
+  return (
   <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-28 space-y-6" data-testid="dashboard-page">
     <h1 className="sr-only">Dashboard</h1>
+    <Stories stories={stories} onTab={onTab} />
+    <Banners banners={banners} onTab={onTab} />
+    <Campaigns campaigns={campaigns} onTab={onTab} />
     <IddaaCard onTab={onTab} />
     <div className="grid lg:grid-cols-2 gap-6 items-start">
       {GAME_IDS.map((id) => <GameCard key={id} game={GAMES[id]} onTab={onTab} />)}
@@ -176,6 +185,7 @@ const DashboardPage = ({ onTab }) => (
       </Panel>
     </div>
   </main>
-);
+  );
+};
 
 export default DashboardPage;

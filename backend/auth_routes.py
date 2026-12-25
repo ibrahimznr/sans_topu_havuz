@@ -5,7 +5,7 @@ import time
 import uuid
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Dict, Optional
 
 import bcrypt
 import jwt
@@ -13,11 +13,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator
 
+from site_common import REGISTER_KINDS, current_legal, get_settings, now as utcnow
+
 ALGORITHM = "HS256"
 TOKEN_DAYS = 7
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 LOGIN_WINDOW_S = 15 * 60
 LOGIN_MAX_FAILS = 10
+BLOCKED = "Hesabınız engellendi. Site yönetimiyle iletişime geçin."
 
 
 def secret_key() -> str:
@@ -33,6 +36,7 @@ class RegisterIn(BaseModel):
     email: str = Field(max_length=254)
     password: str = Field(min_length=8, max_length=128)
     name: Optional[str] = Field(default=None, max_length=80)
+    accepted: Dict[str, int] = Field(default_factory=dict, max_length=10)  # yasal metin türü → onaylanan sürüm
 
     @field_validator("email")
     @classmethod
@@ -78,6 +82,8 @@ def make_auth(db):
         u = await users.find_one({"id": payload.get("sub")}, {"_id": 0})
         if not u:
             raise HTTPException(401, "Hesap bulunamadı.")
+        if u.get("blocked"):
+            raise HTTPException(401, BLOCKED)
         return u
 
     def throttled(key: str) -> bool:
@@ -90,12 +96,21 @@ def make_auth(db):
 
     @router.post("/register")
     async def register(body: RegisterIn):
+        if not (await get_settings(db))["registration_open"]:
+            raise HTTPException(403, "Yeni üyelik şu anda kapalı.")
+        texts = [t for t in [await current_legal(db, k) for k in REGISTER_KINDS] if t]
+        for t in texts:
+            if body.accepted.get(t["kind"]) != t["version"]:
+                raise HTTPException(400, f"Kayıt için “{t['title']}” metninin güncel sürümünü onaylayın.")
         if await users.find_one({"email": body.email}):
             raise HTTPException(400, "Bu e-posta ile zaten bir hesap var.")
         u = {"id": str(uuid.uuid4()), "email": body.email, "name": body.name,
              "password_hash": bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode(),
-             "created_at": datetime.now(timezone.utc).isoformat()}
+             "created_at": datetime.now(timezone.utc).isoformat(), "last_login_at": utcnow()}
         await users.insert_one(dict(u))
+        if texts:
+            await db.user_consents.insert_many([{"user_id": u["id"], "kind": t["kind"], "title": t["title"],
+                                                 "version": t["version"], "at": utcnow()} for t in texts])
         return issue(u)
 
     @router.post("/login")
@@ -109,6 +124,9 @@ def make_auth(db):
             fails[key].append(time.monotonic())
             raise HTTPException(401, "E-posta ya da şifre hatalı.")
         fails.pop(key, None)
+        if u.get("blocked"):
+            raise HTTPException(403, BLOCKED)
+        await users.update_one({"id": u["id"]}, {"$set": {"last_login_at": utcnow()}})
         return issue(u)
 
     @router.get("/me")
