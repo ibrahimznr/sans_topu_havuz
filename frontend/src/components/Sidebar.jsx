@@ -1,20 +1,22 @@
 import { useState } from "react";
-import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins, Trophy, Goal, ClipboardCheck, LayoutDashboard } from "lucide-react";
+import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins, Trophy, Goal, ClipboardCheck, LayoutDashboard, LayoutGrid } from "lucide-react";
 
 export const TABS = [
   { id: "dashboard", label: "Dashboard", desc: "Genel bakış", icon: LayoutDashboard },
   { id: "iddaa", label: "Maçlar & Kupon", desc: "Oran ve tahminler", icon: Goal, group: "iddaa" },
   { id: "iddaaresults", label: "Maç Sonuçları", desc: "Skorlar & sonuç kuponu", icon: ClipboardCheck, group: "iddaa" },
   { id: "kazikazan", label: "Kazı Kazan", desc: "Hazırlanıyor", icon: Coins, soon: true },
+  { id: "gamesdash", label: "Oyun Dashboard", desc: "Araçlar & son çekilişler", icon: LayoutGrid, group: "games" },
   { id: "sans", label: "Şans Topu", desc: "Kombinasyon havuzu", icon: Dice5, group: "games" },
   { id: "sayisal", label: "Çılgın Sayısal Loto", desc: "Hazırlanıyor", icon: Sparkles, group: "games", soon: true },
   { id: "superloto", label: "Süper Loto", desc: "Kombinasyon havuzu", icon: Gem, group: "games" },
   { id: "onnumara", label: "On Numara", desc: "Hazırlanıyor", icon: Grid3x3, group: "games", soon: true },
   { id: "millipiyango", label: "Milli Piyango", desc: "Hazırlanıyor", icon: Ticket, group: "games", soon: true },
-  { id: "ids", label: "Otomatik ID Üreteci", desc: "Hedef ortalamalı ID", icon: Hash },
-  { id: "draws", label: "Çekilişler", desc: "Eşleşme & istatistik", icon: BarChart3 },
-  { id: "bulk", label: "Toplu ID Sorgu", desc: "Ard arda ID eşleştirme", icon: ScanSearch },
-  { id: "test", label: "Geriye Dönük Test", desc: "Yöntemi geçmişte dene", icon: FlaskConical },
+  // parent: menüde ayrı satırı yoktur, üst sayfasından açılır; açıkken menüde üst sayfa işaretli kalır
+  { id: "ids", label: "Otomatik ID Üreteci", desc: "Hedef ortalamalı ID", icon: Hash, parent: "gamesdash" },
+  { id: "draws", label: "Çekilişler", desc: "Eşleşme & istatistik", icon: BarChart3, parent: "gamesdash" },
+  { id: "bulk", label: "Toplu ID Sorgu", desc: "Ard arda ID eşleştirme", icon: ScanSearch, parent: "gamesdash" },
+  { id: "test", label: "Geriye Dönük Test", desc: "Yöntemi geçmişte dene", icon: FlaskConical, parent: "gamesdash" },
 ];
 
 // Menü grupları: grubu olan sekmeler başlığın altında listelenir.
@@ -80,6 +82,7 @@ const NavGroup = ({ id, tabs, tab, collapsed, onSelect }) => {
 const navBlocks = () => {
   const blocks = [];
   for (const t of TABS) {
+    if (t.parent) continue;
     const last = blocks[blocks.length - 1];
     if (t.group && last?.group === t.group) last.tabs.push(t);
     else blocks.push(t.group ? { group: t.group, tabs: [t] } : { tab: t });
@@ -87,7 +90,9 @@ const navBlocks = () => {
   return blocks;
 };
 
-const Sidebar = ({ tab, onTab, collapsed, onToggle, mobileOpen, onClose }) => (
+const Sidebar = ({ tab: current, onTab, collapsed, onToggle, mobileOpen, onClose }) => {
+  const tab = TABS.find((t) => t.id === current)?.parent || current;
+  return (
   <>
     <div onClick={onClose} className={`md:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity ${mobileOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`} data-testid="sidebar-overlay" />
     <aside
@@ -118,6 +123,7 @@ const Sidebar = ({ tab, onTab, collapsed, onToggle, mobileOpen, onClose }) => (
       </div>
     </aside>
   </>
-);
+  );
+};
 
 export default Sidebar;

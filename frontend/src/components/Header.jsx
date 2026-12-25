@@ -1,9 +1,10 @@
-import { Menu } from "lucide-react";
+import { ArrowLeft, Menu } from "lucide-react";
 import { TABS } from "@/components/Sidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 
-const Header = ({ tab, onMenu, theme, onToggleTheme }) => {
+const Header = ({ tab, onTab, onMenu, theme, onToggleTheme }) => {
   const current = TABS.find((t) => t.id === tab);
+  const parent = TABS.find((t) => t.id === current.parent);
   return (
     <header data-testid="app-header" className="sticky top-0 z-30 glass border-b border-slate-800/80">
       <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
@@ -11,9 +12,13 @@ const Header = ({ tab, onMenu, theme, onToggleTheme }) => {
           <button data-testid="sidebar-open-mobile" onClick={onMenu} className="md:hidden p-2 -ml-2 rounded-md text-slate-300 hover:text-amber-300" aria-label="Menüyü aç">
             <Menu className="h-5 w-5" />
           </button>
+          {parent && (
+            <button data-testid="header-back" onClick={() => onTab(parent.id)} title={`${parent.label} sayfasına dön`} aria-label={`${parent.label} sayfasına dön`}
+              className="p-2 -ml-2 rounded-md text-slate-300 hover:text-amber-300"><ArrowLeft className="h-5 w-5" /></button>
+          )}
           <div className="min-w-0">
             <p data-testid="current-page-title" className="font-display font-bold text-slate-50 truncate">{current.label}</p>
-            <p className="text-[11px] text-slate-500 truncate">{current.desc}</p>
+            <p className="text-[11px] text-slate-500 truncate">{parent ? `${parent.label} · ${current.desc}` : current.desc}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">

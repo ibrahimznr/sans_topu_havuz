@@ -34,7 +34,7 @@ const poolText = (p, g) => {
 };
 
 // Bir oyunun havuzu, son çekilişi ve öne çıkan sayıları
-const GameCard = ({ game, onTab }) => {
+export const GameCard = ({ game, onTab }) => {
   const [data, setData] = useState({});
 
   useEffect(() => {
