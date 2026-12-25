@@ -8,6 +8,7 @@
   taslak kuponlar ve araçlara kısayollar. Hesaba ait bölümler giriş ister.
 - **Oyun Dashboard** (Şans Oyunları grubunda): Otomatik ID Üreteci, Çekilişler, Toplu ID Sorgu ve Geriye Dönük Test
   buradan açılır (menüde ayrı satırları yoktur; `Sidebar.jsx` `TABS` içinde `parent: "gamesdash"`).
+- **Online Oyunlar:** 101 Okey, Tavla ve Satranç için menüde yer tutucu sayfalar ("Hazırlanıyor"); oyunlar henüz yok.
 - **Şans Topu:** C(34,5) = 278.256 beşlinin her biri bir kez, artı top rastgele; sıra no ile arama, sayı filtreleme,
   örnek tahminler, Excel'e aktarma.
 - **Süper Loto:** C(60,6) = 50.063.860 altılının her biri bir kez, rastgele sırada (sıra = ID); Şans Topu ile aynı

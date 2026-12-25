@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins, Trophy, Goal, ClipboardCheck, LayoutDashboard, LayoutGrid } from "lucide-react";
+import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins, Trophy, Goal, ClipboardCheck, LayoutDashboard, LayoutGrid, Gamepad2, Blocks, Dices, Crown } from "lucide-react";
 
 export const TABS = [
   { id: "dashboard", label: "Dashboard", desc: "Genel bakış", icon: LayoutDashboard },
@@ -17,10 +17,13 @@ export const TABS = [
   { id: "draws", label: "Çekilişler", desc: "Eşleşme & istatistik", icon: BarChart3, parent: "gamesdash" },
   { id: "bulk", label: "Toplu ID Sorgu", desc: "Ard arda ID eşleştirme", icon: ScanSearch, parent: "gamesdash" },
   { id: "test", label: "Geriye Dönük Test", desc: "Yöntemi geçmişte dene", icon: FlaskConical, parent: "gamesdash" },
+  { id: "okey101", label: "101 Okey", desc: "Hazırlanıyor", icon: Blocks, group: "online", soon: true },
+  { id: "tavla", label: "Tavla", desc: "Hazırlanıyor", icon: Dices, group: "online", soon: true },
+  { id: "satranc", label: "Satranç", desc: "Hazırlanıyor", icon: Crown, group: "online", soon: true },
 ];
 
 // Menü grupları: grubu olan sekmeler başlığın altında listelenir.
-export const GROUPS = { games: { label: "Şans Oyunları", icon: Clover }, iddaa: { label: "İddaa", icon: Trophy } };
+export const GROUPS = { games: { label: "Şans Oyunları", icon: Clover }, iddaa: { label: "İddaa", icon: Trophy }, online: { label: "Online Oyunlar", icon: Gamepad2 } };
 const GROUP_STORE = "sidebar-groups-closed";
 
 const NavItem = ({ t, active, collapsed, onClick }) => (
