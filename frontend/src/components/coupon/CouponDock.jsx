@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Share2, Copy, Check, Link2Off } from "lucide-react";
+import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Share2, Copy, Check, Link2Off, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { errorText, shareUrl } from "@/lib/api";
 import { ComboBalls } from "@/components/Ball";
 import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
 import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import ResultTab from "@/components/coupon/ResultTab";
+import ImportTab from "@/components/coupon/ImportTab";
 import ExportButtons from "@/components/coupon/ExportButtons";
 import { useSite } from "@/context/SiteContext";
 import { legalUrl } from "@/lib/site";
@@ -94,7 +95,7 @@ const GameBar = () => {
   );
 };
 
-const DraftTab = ({ onNeedAuth }) => {
+const DraftTab = ({ onNeedAuth, onImport }) => {
   const { user, draft, removeColumn, setName, newDraft, saveDraft, saving, game: gameId } = useCoupon();
   const game = gameOf(gameId);
   const n = draft.columns.length;
@@ -120,6 +121,7 @@ const DraftTab = ({ onNeedAuth }) => {
             {game.label} kuponunuz boş. {game.id === "superloto"
               ? <><b className="text-slate-100">Süper Loto</b> sayfasında örnek ya da filtre sonucundan kolon seçip</>
               : <><b className="text-slate-100">Toplu ID Sorgu</b> ya da <b className="text-slate-100">Şans Topu</b> sayfasında kolonları seçip</>} <b className="text-amber-300">Kupona Ekle</b>'ye basın.
+            <button type="button" data-testid="coupon-import-empty" onClick={onImport} className="btn btn-ghost mt-3 w-full justify-center"><ScanLine className="h-4 w-4" /> Dosyadan ya da fotoğraftan aktar</button>
           </div>
         ) : draft.columns.map((c, i) => (
           <div key={columnKey(c)} data-testid={`coupon-column-${i}`} className="coupon-bubble coupon-bubble-out flex items-center gap-2">
@@ -140,7 +142,9 @@ const DraftTab = ({ onNeedAuth }) => {
           </button>
         </div>
         <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-          <span>Dışa aktar</span>
+          <button type="button" data-testid="coupon-import-open" onClick={onImport} title="PDF, PNG, JPG ya da fotoğraftan kupon aktar"
+            className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-700 bg-slate-900/70 font-semibold text-slate-300 hover:border-amber-500 hover:text-amber-300"><ScanLine className="h-3.5 w-3.5" /> İçe aktar</button>
+          <span className="ml-auto">Dışa aktar</span>
           <ExportButtons disabled={!n} onNeedAuth={onNeedAuth} testId="coupon-export" />
         </div>
         <div className="flex items-center justify-between text-[11px] text-slate-500">
@@ -279,6 +283,7 @@ const CouponDock = () => {
   const { user, logout, draft, drafts, open, setOpen, coupons } = useCoupon();
   const [tab, setTab] = useState("draft");
   const [authFor, setAuthFor] = useState(null); // "save" | "saved" | "login"
+  const [importing, setImporting] = useState(false);
   const n = draft.columns.length;
   const totalCols = GAME_IDS.reduce((s, g) => s + coupons[g].columns.length, 0);
 
@@ -309,6 +314,8 @@ const CouponDock = () => {
             <div className="flex-1 overflow-y-auto p-4">
               <AuthForm onCancel={() => setAuthFor(null)} onDone={() => { if (authFor === "saved") setTab("saved"); else if (authFor === "result") setTab("result"); setAuthFor(null); }} />
             </div>
+          ) : importing ? (
+            <ImportTab onClose={() => { setImporting(false); setTab("draft"); }} />
           ) : (
             <>
               <nav className="grid grid-cols-3 text-xs font-semibold border-b border-slate-800">
@@ -323,7 +330,7 @@ const CouponDock = () => {
                 </button>
               </nav>
               {tab !== "saved" && <GameBar />}
-              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} />}
+              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} onImport={() => setImporting(true)} />}
             </>
           )}
         </section>

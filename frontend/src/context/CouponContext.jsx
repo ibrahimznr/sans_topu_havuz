@@ -111,6 +111,15 @@ export const CouponProvider = ({ children }) => {
   const setName = (name) => setDraft((d) => ({ ...d, name }));
   const newDraft = () => setDraft(EMPTY_DRAFT);
 
+  // Dışarıdan aktarılan kupon: o oyunun açık kuponunun yerine yeni, kaydedilmemiş kupon açılır
+  const importCoupon = (target, name, columns) => {
+    const seen = new Set();
+    const unique = columns.filter((c) => !seen.has(columnKey(c)) && seen.add(columnKey(c)));
+    setDraft({ id: null, name: name.trim().slice(0, 80), columns: unique.slice(0, MAX_COLUMNS) }, target);
+    setGame(target);
+    toast.success(`${Math.min(unique.length, MAX_COLUMNS)} kolonla yeni ${gameOf(target).label} kuponu açıldı`);
+  };
+
   const saveDraft = async () => {
     if (!user) return false;
     setSaving(true);
@@ -201,7 +210,7 @@ export const CouponProvider = ({ children }) => {
   const value = useMemo(() => ({
     user, authReady, authenticate, logout,
     draft, drafts, open, setOpen, saving, game, setGame, coupons,
-    addColumns, removeColumn, setName, newDraft, saveDraft, openDraft, deleteDraft, exportCoupon, shareDraft, unshareDraft,
+    addColumns, removeColumn, setName, newDraft, importCoupon, saveDraft, openDraft, deleteDraft, exportCoupon, shareDraft, unshareDraft,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [user, authReady, coupons, game, drafts, open, saving]);
 

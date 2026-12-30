@@ -2,13 +2,14 @@
 import asyncio
 import re
 import secrets
+import time
 import unicodedata
 import uuid
 from datetime import datetime, timezone
 from typing import Callable, List, Literal, Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -16,6 +17,8 @@ from coupon_render import render, render_result
 
 MAX_COLUMNS = 20
 MAX_COUPONS = 200
+SCANS_PER_MINUTE = 10   # IP başına; yazı tanıma işlemciyi yorar
+SCAN_QUEUE = 5          # aynı anda bekleyen en fazla tarama
 EXPORT_TYPES = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg"}
 ExportFormat = Literal["pdf", "png", "jpg"]
 Game = Literal["sanstopu", "superloto"]
@@ -130,6 +133,35 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
         if not draw_doc:
             raise HTTPException(400, "Henüz çekiliş girilmedi.")
         return draw_doc
+
+    # ---- Dışarıdan kupon aktarma (giriş gerektirmez; dosya kaydedilmez) ----
+    scan_lock = asyncio.Lock()
+    scans = {"waiting": 0, "minute": 0, "ips": {}}
+
+    @router.post("/scan")
+    async def scan_file(request: Request, file: UploadFile = File(...), game: Game = Query("sanstopu"),
+                        rotate: int = Query(0, ge=0, le=270, multiple_of=90)):
+        """Dosyadaki kolonları okur, hiçbir şey kaydetmez. Emin olunmayan satırlar ok=False döner."""
+        import coupon_scan  # yazı tanıma paketleri yalnızca kullanılınca yüklensin
+        minute, ip = int(time.time() // 60), request.client.host if request.client else "-"
+        if scans["minute"] != minute:
+            scans.update(minute=minute, ips={})
+        scans["ips"][ip] = scans["ips"].get(ip, 0) + 1
+        if scans["ips"][ip] > SCANS_PER_MINUTE:
+            raise HTTPException(429, "Çok sık tarama yaptınız. Lütfen bir dakika sonra tekrar deneyin.")
+        data = await file.read(coupon_scan.MAX_BYTES + 1)
+        if len(data) > coupon_scan.MAX_BYTES:
+            raise HTTPException(400, "Dosya en fazla 10 MB olabilir.")
+        if scans["waiting"] >= SCAN_QUEUE:
+            raise HTTPException(503, "Şu anda çok sayıda kupon taranıyor. Lütfen biraz sonra tekrar deneyin.")
+        scans["waiting"] += 1
+        try:
+            async with scan_lock:  # sırayla: PDF okuyucu ve yazı tanıma aynı anda tek iş yapar
+                return await asyncio.to_thread(coupon_scan.scan, data, game, rotate)
+        except coupon_scan.ScanError as e:
+            raise HTTPException(400, str(e))
+        finally:
+            scans["waiting"] -= 1
 
     # ---- Salt okunur paylaşım (giriş gerektirmez) ----
     @router.get("/shared/{token}")

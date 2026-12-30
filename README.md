@@ -84,6 +84,13 @@ yarn start
 - Dışa aktarma: `GET /api/coupons/{id}/export`, `POST /api/coupons/export` (kaydedilmemiş kupon),
   `POST /api/coupons/result-export` (son çekilişe göre sonuç); `?format=pdf|png|jpg`. Görseller Pillow ile çizilir,
   yazı tipi sistemden alınır (Windows: Segoe UI / Arial, Linux: DejaVu / Liberation).
+- İçe aktarma: `POST /api/coupons/scan` (girişsiz; PDF/PNG/JPG, en fazla 10 MB) dosyadaki ya da fotoğraftaki kolonları okur,
+  **hiçbir şey kaydetmez**; sonucu kullanıcı kontrol ekranında düzeltip açık kupona aktarır. Yazı tanıma (RapidOCR) sunucuda
+  çalışır, görsel dış servise gitmez (`coupon_scan.py`):
+  1. Kolon Havuzu çıktılarına kupon bilgisi gömülür (PDF anahtar kelimeleri, PNG metni, JPG yorumu); bunlar birebir okunur.
+  2. Gömülü bilgisi olmayan Kolon Havuzu dosyasında (eski çıktı, mesajlaşma uygulamasından geçmiş görsel) kolon satırları okunur.
+  3. Bayi kuponu, el yazısı ve fotoğrafta okunabilen satırlar gelir; emin olunmayanlar "kontrol edin" diye işaretlenir.
+  Üstü kalemle işaretlenen oyun kartları (basılı sayı tablosu) okunmaz. Sınır: IP başına dakikada 10 tarama, sırayla.
 - Paylaşım: Taslaklarım'da **Bağlantı oluştur** kupona tahmin edilemez bir anahtar (`share_token`) verir; bağlantı
   `/?kupon=<anahtar>`. Bağlantıyı açan herkes girişsiz yalnızca kupon adını, kolonları ve son çekilişe göre sonucu görür,
   indirebilir; değiştiremez. Yanıtta sahibi, e-postası ya da kupon id'si yoktur. Sahibi kuponu güncellerse bağlantı güncel

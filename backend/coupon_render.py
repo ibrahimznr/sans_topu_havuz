@@ -1,11 +1,13 @@
 """Taslak kuponu görsel (PNG/JPG) ya da PDF olarak çizer (Pillow). Kuponda ve çıktıda havuz ID'si yer almaz."""
 import io
+import json
 import os
 from datetime import datetime
 from functools import lru_cache
 from typing import List, Optional
 
 from PIL import Image, ImageDraw, ImageFont
+from PIL.PngImagePlugin import PngInfo
 
 W = 1240                    # A4 genişliği, 150 dpi
 A4_H = 1754                 # A4 yüksekliği, 150 dpi
@@ -65,6 +67,36 @@ def _ball(draw, cx, cy, n, color, size=BALL, outline=False):
 
 
 APP_NAME = "Kolon Havuzu"
+EMBED_TAG = "kolon-havuzu-kupon:"
+
+
+def embedded(name: str, columns: List[dict], game: str) -> str:
+    """Çıktıya gömülen kupon bilgisi: dosya geri aktarıldığında yazı tanımaya gerek kalmaz. Yalnızca kuponda zaten
+    görünenler vardır (ad, oyun, kolonlar); sahibi, hesap ya da havuz ID'si yoktur."""
+    return EMBED_TAG + json.dumps({"name": name, "game": game, "columns": columns}, ensure_ascii=True, separators=(",", ":"))
+
+
+def read_embedded(raw) -> Optional[dict]:
+    """Gömülü bilgi yoksa ya da kurallara uymuyorsa None (dosya elle değiştirilmiş olabilir)."""
+    from coupons_routes import CouponIn
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", "ignore")
+    if not isinstance(raw, str) or not raw.startswith(EMBED_TAG) or len(raw) > 20000:
+        return None
+    try:
+        c = CouponIn.model_validate_json(raw[len(EMBED_TAG):])
+    except ValueError:
+        return None
+    return {"name": c.name, "game": c.game, "columns": c.column_docs()}
+
+
+def _save(img: Image.Image, out: io.BytesIO, fmt: str, tag: str):
+    if fmt == "png":
+        info = PngInfo()
+        info.add_text("kolon-havuzu", tag)
+        img.save(out, "PNG", optimize=True, pnginfo=info)
+    else:
+        img.save(out, "JPEG", quality=92, optimize=True, comment=tag.encode())
 
 
 def _brand(draw):
@@ -153,13 +185,11 @@ def render(name: str, columns: List[dict], fmt: str, game: str = "sanstopu") -> 
         pages = [render_page(name, ch, len(columns), 1 + k * ROWS_PER_PDF_PAGE,
                              f"{k + 1}/{len(chunks)}" if len(chunks) > 1 else None, A4_H, game)
                  for k, ch in enumerate(chunks)]
-        pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name, author=APP_NAME, creator=APP_NAME)
+        pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name, author=APP_NAME, creator=APP_NAME,
+                      keywords=embedded(name, columns, game))
     else:
         img = render_page(name, columns, len(columns), game=game)
-        if fmt == "png":
-            img.save(out, "PNG", optimize=True)
-        else:
-            img.save(out, "JPEG", quality=92, optimize=True)
+        _save(img, out, fmt, embedded(name, columns, game))
     return out.getvalue()
 
 
@@ -292,8 +322,9 @@ def render_result(name: str, columns: List[dict], draw_doc: dict, fmt: str, game
         pages = [render_result_page(name, columns[a:b], results[a:b], draw_doc, a + 1,
                                     f"{k + 1}/{len(idx)}" if len(idx) > 1 else None, A4_H, everything, game)
                  for k, (a, b) in enumerate(idx)]
-        pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name, author=APP_NAME, creator=APP_NAME)
+        pages[0].save(out, "PDF", resolution=150, save_all=True, append_images=pages[1:], title=name, author=APP_NAME, creator=APP_NAME,
+                      keywords=embedded(name, columns, game))
     else:
         img = render_result_page(name, columns, results, draw_doc, all_results=everything, game=game)
-        img.save(out, "PNG" if fmt == "png" else "JPEG", **({"optimize": True} if fmt == "png" else {"quality": 92, "optimize": True}))
+        _save(img, out, fmt, embedded(name, columns, game))
     return out.getvalue()
