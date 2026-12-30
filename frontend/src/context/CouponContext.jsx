@@ -39,7 +39,7 @@ const readDraft = (game) => {
 };
 const readAll = () => Object.fromEntries(GAME_IDS.map((g) => [g, readDraft(g)]));
 
-const signature = (columns) => columns.map(columnKey).join("|");
+export const signature = (columns) => columns.map(columnKey).join("|");
 
 const CouponContext = createContext(null);
 
@@ -52,7 +52,7 @@ export const CouponProvider = ({ children }) => {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [balanced, setBalancedState] = useState(() => localStorage.getItem(BALANCED_KEY) !== "0");
-  const [undo, setUndo] = useState(null); // son dengelemeden önceki kolonlar
+  const [undo, setUndo] = useState(null); // son dengeleme ya da optimize aktarımından önceki kolonlar
   const draft = coupons[game];
 
   // Etkin oyunun açık kuponunu günceller; target verilirse o oyunun kuponunu
@@ -114,12 +114,11 @@ export const CouponProvider = ({ children }) => {
   };
 
   // Şans Topu artı topları: yalnızca açık kupondaki kolonlar değişir
-  const balanceBonuses = () => {
-    const before = coupons.sanstopu.columns;
-    const after = balanceColumns(before);
-    setUndo({ before, after: signature(after) });
+  const replaceColumns = (after) => {
+    setUndo({ before: coupons.sanstopu.columns, after: signature(after) });
     setDraft((d) => ({ ...d, columns: after }), "sanstopu");
   };
+  const balanceBonuses = () => replaceColumns(balanceColumns(coupons.sanstopu.columns));
   const canUndoBalance = !!undo && undo.after === signature(coupons.sanstopu.columns);
   const undoBalance = () => {
     if (!canUndoBalance) return;
@@ -231,7 +230,7 @@ export const CouponProvider = ({ children }) => {
   const value = useMemo(() => ({
     user, authReady, authenticate, logout,
     draft, drafts, open, setOpen, saving, game, setGame, coupons,
-    balanced, setBalanced, balanceBonuses, canUndoBalance, undoBalance, setBonus,
+    balanced, setBalanced, replaceColumns, balanceBonuses, canUndoBalance, undoBalance, setBonus,
     addColumns, removeColumn, setName, newDraft, importCoupon, saveDraft, openDraft, deleteDraft, exportCoupon, shareDraft, unshareDraft,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [user, authReady, coupons, game, drafts, open, saving, balanced, undo]);

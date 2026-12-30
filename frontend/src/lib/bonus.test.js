@@ -1,4 +1,4 @@
-import { ALL_BONUSES, balanceColumns, bonusCounts, isBalanced, missingBonuses, overlap, planAdd, prizeChance, takenBonuses, withBonus } from "./bonus";
+import { ALL_BONUSES, balanceColumns, bonusCounts, isBalanced, missingBonuses, overlap, planAdd, planOptimized, prizeChance, spread, takenBonuses, withBonus } from "./bonus";
 
 const TOTAL = 278256;
 // backend/tests/test_balanced_bonus.py ile aynı 20 beşli; sayı orada tüm çekilişler tek tek sayılarak doğrulanır
@@ -124,4 +124,30 @@ test("kolon silinince denge bozulursa anlaşılır", () => {
   const once = out.findIndex((c) => bonusCounts(out)[c.bonus_number] === 1);
   expect(isBalanced(out.filter((_, i) => i !== once))).toBe(false);
   expect(isBalanced([])).toBe(true);
+});
+
+test("optimize, kuponu değiştir: 20 benzersiz beşli, 14 farklı artı top, ihtimal %100", () => {
+  const picks = cols(20, (i) => (i % 3) + 1);
+  const out = planOptimized(cols(5), picks, { fill: false, max: 20 });
+  expect(new Set(out.map((c) => c.main_numbers.join())).size).toBe(20);
+  expect(k(out)).toBe(14);
+  expect(prizeChance(k(out), 0)).toBe(1);
+  expect(mains(out)).toBe(mains(picks));
+});
+
+test("optimize, boş yerleri tamamla: eski kolonlar birebir aynı, yeniler dengeli", () => {
+  const current = [...cols(6, (i) => i + 1), withBonus(cols(7)[6], 9, "elle")];
+  const copy = JSON.stringify(current);
+  const out = planOptimized(current, cols(20, () => 3).slice(7), { fill: true, max: 20 });
+  expect(out).toHaveLength(20);
+  expect(JSON.stringify(out.slice(0, 7))).toBe(copy);
+  expect(JSON.stringify(current)).toBe(copy);
+  expect(k(out)).toBe(14);
+  expect(isBalanced(out)).toBe(true);
+});
+
+test("karne: sayı kullanımı ve en yüksek ortak sayı", () => {
+  const c = (...m) => ({ main_numbers: m, bonus_number: 1 });
+  expect(spread([c(1, 2, 3, 4, 5), c(1, 2, 3, 6, 7), c(1, 10, 11, 12, 13)])).toEqual({ min: 0, max: 3, shared: 3 });
+  expect(spread([c(1, 2, 3, 4, 5)]).shared).toBe(0);
 });

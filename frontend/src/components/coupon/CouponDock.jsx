@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Share2, Copy, Check, Link2Off, ScanLine } from "lucide-react";
+import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Share2, Copy, Check, Link2Off, ScanLine, WandSparkles } from "lucide-react";
 import { toast } from "sonner";
 import { errorText, shareUrl } from "@/lib/api";
 import { Ball, ComboBalls } from "@/components/Ball";
@@ -7,6 +7,7 @@ import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
 import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import ResultTab from "@/components/coupon/ResultTab";
 import ImportTab from "@/components/coupon/ImportTab";
+import OptimizeTab from "@/components/coupon/OptimizeTab";
 import { BonusControls, BonusPicker, CouponReport } from "@/components/coupon/BonusPanel";
 import ExportButtons from "@/components/coupon/ExportButtons";
 import { useSite } from "@/context/SiteContext";
@@ -96,7 +97,7 @@ const GameBar = () => {
   );
 };
 
-const DraftTab = ({ onNeedAuth, onImport }) => {
+const DraftTab = ({ onNeedAuth, onImport, onOptimize }) => {
   const { user, draft, removeColumn, setName, newDraft, saveDraft, saving, game: gameId } = useCoupon();
   const game = gameOf(gameId);
   const n = draft.columns.length;
@@ -118,6 +119,7 @@ const DraftTab = ({ onNeedAuth, onImport }) => {
         {draft.id && (
           <p className="text-[11px] text-center text-slate-500">Kayıtlı taslak düzenleniyor · <span className="text-slate-300">{draft.name}</span></p>
         )}
+        {!!game.bonusMax && <button type="button" data-testid="coupon-optimize-open" onClick={onOptimize} className="btn btn-ghost w-full justify-center text-sm"><WandSparkles className="h-4 w-4 text-amber-400" /> Optimize Kupon Oluştur</button>}
         {!!game.bonusMax && <BonusControls />}
         {!!game.bonusMax && n > 0 && <CouponReport columns={draft.columns} />}
         {n === 0 ? (
@@ -296,11 +298,12 @@ const SavedTab = ({ onOpened }) => {
   );
 };
 
-const CouponDock = () => {
+const CouponDock = ({ onTab }) => {
   const { user, logout, draft, drafts, open, setOpen, coupons } = useCoupon();
   const [tab, setTab] = useState("draft");
   const [authFor, setAuthFor] = useState(null); // "save" | "saved" | "login"
   const [importing, setImporting] = useState(false);
+  const [optimizing, setOptimizing] = useState(false);
   const n = draft.columns.length;
   const totalCols = GAME_IDS.reduce((s, g) => s + coupons[g].columns.length, 0);
 
@@ -333,6 +336,8 @@ const CouponDock = () => {
             </div>
           ) : importing ? (
             <ImportTab onClose={() => { setImporting(false); setTab("draft"); }} />
+          ) : optimizing ? (
+            <OptimizeTab onClose={() => { setOptimizing(false); setTab("draft"); }} onPool={() => { setOptimizing(false); setOpen(false); onTab("sans"); }} />
           ) : (
             <>
               <nav className="grid grid-cols-3 text-xs font-semibold border-b border-slate-800">
@@ -347,7 +352,7 @@ const CouponDock = () => {
                 </button>
               </nav>
               {tab !== "saved" && <GameBar />}
-              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} onImport={() => setImporting(true)} />}
+              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} onImport={() => setImporting(true)} onOptimize={() => setOptimizing(true)} />}
             </>
           )}
         </section>

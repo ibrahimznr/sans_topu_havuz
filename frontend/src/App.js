@@ -111,7 +111,7 @@ function App() {
       )}
       <SiteFooter />
       </div>
-      <CouponDock />
+      <CouponDock onTab={setTab} />
     </div>
     </CouponProvider>
     </SiteProvider>

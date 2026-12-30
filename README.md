@@ -92,6 +92,11 @@ yarn start
 - **Kupon karnesi:** ihtimal = k/14 + (1 − k/14) × p3 (k: farklı artı top sayısı). p3'ü `POST /api/coupons/three-plus`
   278.256 beşlinin tamamını tarayarak bulur ve önbelleğe alır (`backend/prize_odds.py`). Kolon ücreti yönetim panelinde
   Ayarlar › Şans Topu kolon ücreti (varsayılan 15 TL).
+- **Kupon Optimize Edici** (yalnızca Şans Topu): `POST /api/coupons/optimize` (girişsiz) havuzdan rastgele ya da Toplu ID Sorgu
+  listesinden aldığı 100 / 500 / 1000 adaydan ortak sayısı az, 1-34 sayılarını dengeli kullanan kolonları seçer
+  (`backend/coupon_optimizer.py`: 25 başlangıç × 6000 deneme, en düşük cezalı 5 kupondan p3'ü en yüksek olan). Havuz yalnızca
+  okunur. Kupon, önizlemede **Kupona Aktar** denince değişir; "Boş yerleri tamamla"da mevcut kolonlar aynen kalır ve hesaba
+  katılır. 500 adaylı 20 kolonda p3 ortalaması %28,9 (rastgele kupon %26,3); 5+1 ihtimali değişmez.
 - İçe aktarma: `POST /api/coupons/scan` (girişsiz; PDF/PNG/JPG, en fazla 10 MB) dosyadaki ya da fotoğraftaki kolonları okur,
   **hiçbir şey kaydetmez**; sonucu kullanıcı kontrol ekranında düzeltip açık kupona aktarır. Yazı tanıma (RapidOCR) sunucuda
   çalışır, görsel dış servise gitmez (`coupon_scan.py`):
@@ -147,6 +152,7 @@ değişince yeniden başlar ve havuzu birkaç saniye yeniden yükler.
 backend'le çalışır (aksi halde atlanır): backend'i ve pytest'i `$env:DB_NAME = "sans_topu_havuz_test"` ile, ayrı bir portta açın.
 Gerçek veritabanında aydınlatma metni ya da sözleşme yayındaysa hesap açan diğer testler de kayıt onayı eksik diye başarısız olur;
 onları da test veritabanında çalıştırın.
+`tests/test_optimizer.py` içindeki boş havuz testi havuzu silip yeniden ürettiği için yalnızca adı `_test` ile biten veritabanında çalışır.
 Artı top dağıtımının testleri ön yüzdedir (backend gerekmez): `cd frontend`, `$env:CI = "true"; yarn test src/lib/bonus.test.js`.
 Yalnızca belirli dosyaları çalıştırmak için: `... -m pytest tests/test_coupons.py tests/test_draws.py -q`
 

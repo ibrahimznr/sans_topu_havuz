@@ -125,5 +125,19 @@ export const balanceColumns = (cols, rng = Math.random) => {
   return out;
 };
 
+// Optimize edilen kolonlar kupona nasıl girer. fill: mevcut kolonlar aynen kalır, yenilere en az kullanılan artı toplar verilir;
+// değilse kuponun tamamı yeni kolonlardır ve artı toplar baştan dengelenir.
+export const planOptimized = (current, picks, { fill, max, rng = Math.random }) =>
+  (fill ? [...current, ...planAdd(current, picks, { balanced: true, max, rng }).accepted] : balanceColumns(picks, rng));
+
+// Ana sayı dağılımı: en az / en çok kullanılan sayının adedi ve iki kolon arasındaki en yüksek ortak sayı
+export const spread = (cols) => {
+  const n = Array(34).fill(0);
+  cols.forEach((c) => c.main_numbers.forEach((x) => { n[x - 1] += 1; }));
+  let shared = 0;
+  cols.forEach((a, i) => cols.slice(i + 1).forEach((b) => { shared = Math.max(shared, overlap(a, b)); }));
+  return { min: Math.min(...n), max: Math.max(...n), shared };
+};
+
 // k farklı artı top, p3: en az bir kolonda 3+ ana sayı tutma ihtimali (backend'de tüm beşliler taranarak bulunur)
 export const prizeChance = (k, p3) => k / BONUS_MAX + (1 - k / BONUS_MAX) * p3;

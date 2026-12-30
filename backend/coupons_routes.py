@@ -9,10 +9,12 @@ from datetime import datetime, timezone
 from typing import Callable, List, Literal, Optional
 from urllib.parse import quote
 
+import numpy as np
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from coupon_optimizer import optimize, unique_candidates
 from coupon_render import render, render_result
 from prize_odds import TOTAL_FIVES, three_plus_count
 
@@ -20,6 +22,8 @@ MAX_COLUMNS = 20
 MAX_COUPONS = 200
 SCANS_PER_MINUTE = 10   # IP başına; yazı tanıma işlemciyi yorar
 SCAN_QUEUE = 5          # aynı anda bekleyen en fazla tarama
+OPTIMIZE_PER_MINUTE = 30  # IP başına
+OPTIMIZE_QUEUE = 8        # aynı anda bekleyen en fazla hesap (her biri ~1 sn)
 EXPORT_TYPES = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg"}
 ExportFormat = Literal["pdf", "png", "jpg"]
 Game = Literal["sanstopu", "superloto"]
@@ -122,12 +126,27 @@ class FivesIn(BaseModel):
         return fives
 
 
+class OptimizeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    count: int = Field(default=20, ge=1, le=MAX_COLUMNS)  # kupondaki toplam kolon (sabit kolonlar dahil)
+    candidates: Literal[100, 500, 1000] = 500
+    ids: Optional[List[int]] = Field(default=None, max_length=50000)  # Toplu ID Sorgu listesi; yoksa havuzdan rastgele
+    avoid_low: bool = True
+    fixed: List[List[int]] = Field(default_factory=list, max_length=MAX_COLUMNS)  # kuponda aynen kalan ana sayılar
+
+    @field_validator("fixed")
+    @classmethod
+    def check(cls, fixed):
+        return FivesIn.check(fixed) if fixed else fixed
+
+
 class ResultExportIn(CouponIn):
     # Ekranda görülen çekilişle aynı sonucu üretmek için; verilmezse en son çekiliş kullanılır.
     draw_id: Optional[str] = Field(default=None, max_length=64)
 
 
-def make_coupons_router(db, current_user: Callable) -> APIRouter:
+def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable) -> APIRouter:
+    """pool: bellekteki Şans Topu havuzu (yalnızca okunur), decode: havuz anahtarı → (ana sayılar, artı top)"""
     col = db.coupons
     router = APIRouter(prefix="/api/coupons")
 
@@ -164,6 +183,54 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
         """Şans Topu: en az bir kolonda 3+ ana sayı tutma ihtimali; 278.256 beşlinin tamamı taranır, sonuç önbelleklenir."""
         count = three_plus_count(body.fives)
         return {"count": count, "total": TOTAL_FIVES, "p3": count / TOTAL_FIVES}
+
+    # ---- Kupon optimize edici (giriş gerektirmez; havuz yalnızca okunur, hiçbir şey kaydedilmez) ----
+    optimize_lock = asyncio.Lock()
+    optimizing = {"waiting": 0, "minute": 0, "ips": {}}
+
+    def pick_columns(body: OptimizeIn, keys: np.ndarray) -> dict:
+        rng = np.random.default_rng()
+        if body.ids is None:
+            # Kuponda olanlar elenince de istenen sayıda aday kalsın
+            order = rng.choice(keys.size, size=min(keys.size, body.candidates + len(body.fixed)), replace=False)
+        else:
+            ids = np.unique(np.array([i for i in body.ids if 1 <= i <= keys.size], dtype=np.int64))
+            order = rng.permutation(ids) - 1
+            order = order[:body.candidates + len(body.fixed)]
+        columns = [decode(k) for k in keys[order]]
+        columns = [columns[i] for i in unique_candidates([m for m, _ in columns], body.fixed)][:body.candidates]
+        need = body.count - len(body.fixed)
+        if len(columns) < need:
+            where = "Toplu ID Sorgu listenizde" if body.ids is not None else "Havuzda"
+            raise HTTPException(400, f"{where} {len(columns)} uygun aday var, {need} kolon seçmek için yeterli değil. "
+                                     + ("Listeye ID ekleyin ya da kolon sayısını azaltın." if body.ids is not None
+                                        else "Kolon sayısını azaltın ya da havuzun tamamını üretin."))
+        res = optimize([m for m, _ in columns], need, body.fixed, body.avoid_low)
+        return {"columns": [{"main_numbers": columns[i][0], "bonus_number": columns[i][1]} for i in res["chosen"]],
+                "candidates": len(columns), "p3": res["p3"]}
+
+    @router.post("/optimize")
+    async def optimize_coupon(request: Request, body: OptimizeIn):
+        """Adaylardan ortak sayısı az, sayıları dengeli kullanan kolonları önerir."""
+        minute, ip = int(time.time() // 60), request.client.host if request.client else "-"
+        if optimizing["minute"] != minute:
+            optimizing.update(minute=minute, ips={})
+        optimizing["ips"][ip] = optimizing["ips"].get(ip, 0) + 1
+        if optimizing["ips"][ip] > OPTIMIZE_PER_MINUTE:
+            raise HTTPException(429, "Çok sık denediniz. Lütfen bir dakika sonra tekrar deneyin.")
+        keys = pool["keys"]
+        if not keys.size:
+            raise HTTPException(409, "Önce havuzu üretin.")
+        if body.count <= len(body.fixed):
+            raise HTTPException(400, "Kolon sayısı kupondaki mevcut kolonlardan fazla olmalıdır.")
+        if optimizing["waiting"] >= OPTIMIZE_QUEUE:
+            raise HTTPException(503, "Şu anda çok sayıda kupon hesaplanıyor. Lütfen biraz sonra tekrar deneyin.")
+        optimizing["waiting"] += 1
+        try:
+            async with optimize_lock:
+                return await asyncio.to_thread(pick_columns, body, keys)
+        finally:
+            optimizing["waiting"] -= 1
 
     # ---- Dışarıdan kupon aktarma (giriş gerektirmez; dosya kaydedilmez) ----
     scan_lock = asyncio.Lock()

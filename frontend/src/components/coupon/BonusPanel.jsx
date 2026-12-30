@@ -3,7 +3,7 @@ import { Scale, Undo2 } from "lucide-react";
 import { couponApi } from "@/lib/api";
 import { useCoupon } from "@/context/CouponContext";
 import { useSite } from "@/context/SiteContext";
-import { ALL_BONUSES, BONUS_MAX, bonusCounts, isBalanced, missingBonuses, prizeChance, takenBonuses } from "@/lib/bonus";
+import { ALL_BONUSES, BONUS_MAX, bonusCounts, isBalanced, missingBonuses, prizeChance, spread, takenBonuses } from "@/lib/bonus";
 
 const money = (v) => `${v.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} TL`;
 const percent = (v) => `%${(v * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
@@ -59,6 +59,7 @@ export const BonusPicker = ({ columns, index, onDone }) => {
 };
 
 // p3 yalnızca ana sayılara bağlıdır: artı top değişince yeniden sorulmaz
+const RANDOM_20 = "%26,3"; // rastgele 20 kolonun p3 ortalaması (tests/test_optimizer.py ölçer)
 const REPORT_KEY = "coupon-report-closed";
 const useThreePlus = (columns) => {
   const key = [...new Set(columns.map((c) => c.main_numbers.join(",")))].sort().join("|");
@@ -88,6 +89,8 @@ export const CouponReport = ({ columns }) => {
   const missing = missingBonuses(columns);
   const k = BONUS_MAX - missing.length;
   const price = settings.sanstopu_column_price ?? 15;
+  const dist = spread(columns);
+  const failed = <button type="button" onClick={retry} className="text-amber-400 underline underline-offset-2">Hesaplanamadı, yeniden dene</button>;
   const chance = k === BONUS_MAX ? 1 : ready && p3 != null ? prizeChance(k, p3) : null;
   return (
     <details open={open} onToggle={(e) => { setOpen(e.currentTarget.open); localStorage.setItem(REPORT_KEY, e.currentTarget.open ? "0" : "1"); }}
@@ -97,11 +100,16 @@ export const CouponReport = ({ columns }) => {
         <Row label="Farklı artı top" testId="report-distinct">{k} / {BONUS_MAX}</Row>
         <Row label="Eksik artı toplar" testId="report-missing">{missing.length ? missing.join(", ") : "Yok"}</Row>
         <Row label="En az bir ikramiye ihtimali" testId="report-chance">
-          {chance != null ? percent(chance) : ready ? <button type="button" onClick={retry} className="text-amber-400 underline underline-offset-2">Hesaplanamadı, yeniden dene</button> : "Hesaplanıyor"}
+          {chance != null ? percent(chance) : ready ? failed : "Hesaplanıyor"}
         </Row>
+        <Row label="En az bir kolonda 3+ ana sayı" testId="report-p3">{!ready ? "Hesaplanıyor" : p3 != null ? percent(p3) : failed}</Row>
+        {columns.length === 20 && <p data-testid="report-p3-random" className="text-[11px] text-slate-500 text-right">rastgele 20 kolon ortalaması: yaklaşık {RANDOM_20}</p>}
+        <Row label="Sayıların kullanımı (en az - en çok)" testId="report-usage">{dist.min} - {dist.max}</Row>
+        <Row label="İki kolonda en çok ortak sayı" testId="report-shared">{columns.length > 1 ? dist.shared : "Tek kolon"}</Row>
         <Row label="Toplam maliyet" testId="report-cost"><span className="font-normal text-slate-400">{columns.length} × {money(price)} = </span>{money(columns.length * price)}</Row>
       </dl>
       <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Bu oran en küçük ikramiyeleri de kapsar, kâr anlamına gelmez. 5+1 ihtimalini artırmaz.</p>
+      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">Optimize etmek kolon başına ortalama kazancı ve 5+1 ihtimalini artırmaz.</p>
     </details>
   );
 };

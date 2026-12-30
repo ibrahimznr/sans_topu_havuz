@@ -5,19 +5,9 @@ import { gameOf } from "@/lib/games";
 import GameSwitch from "@/components/GameSwitch";
 import IdQueryInput from "@/components/bulk/IdQueryInput";
 import BulkResults from "@/components/bulk/BulkResults";
-import { mergeIds } from "@/components/bulk/ids";
+import { STORE, mergeIds, readIds } from "@/components/bulk/ids";
 
 const GAME_KEY = "bulk-game";
-// Her oyunun ID listesi ayrı saklanır (Şans Topu için eski anahtar korunur)
-const STORE = { sanstopu: "bulk-lookup-ids", superloto: "bulk-lookup-ids-superloto" };
-const readIds = (game) => {
-  try {
-    const v = JSON.parse(localStorage.getItem(STORE[game]) || "[]");
-    return Array.isArray(v) ? v : [];
-  } catch {
-    return [];
-  }
-};
 
 // Süper Loto havuzunun boyutu; havuz yüklenirken / üretilirken birkaç saniyede bir yeniden sorulur
 const usePoolSize = (game, sansTotal) => {

@@ -1,5 +1,16 @@
 export const MAX_IDS = 50000;
 
+// Her oyunun ID listesi ayrı saklanır (Şans Topu için eski anahtar korunur)
+export const STORE = { sanstopu: "bulk-lookup-ids", superloto: "bulk-lookup-ids-superloto" };
+export const readIds = (game) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE[game]) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
+
 // "5, 12 100-120" -> [5, 12, 100..120]; returns { ids, invalid }
 export const parseIds = (text) => {
   const ids = [];
