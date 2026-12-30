@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BarChart3, FlaskConical, Hash, Loader2, ScanSearch, Ticket, Trophy } from "lucide-react";
+import { ArrowRight, BarChart3, FlaskConical, Hash, Loader2, NotebookPen, ScanSearch, Ticket, Trophy } from "lucide-react";
 import Banners from "@/components/site/Banners";
 import Campaigns from "@/components/site/Campaigns";
 import Stories from "@/components/site/Stories";
@@ -11,7 +11,9 @@ import { fmtDay } from "@/components/coupon/ResultTab";
 import { useCoupon } from "@/context/CouponContext";
 import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import { fmtOdd, fmtWhen, useIddaa } from "@/lib/iddaa";
-import { fmt } from "@/lib/api";
+import { fmt, playApi } from "@/lib/api";
+import { money } from "@/lib/money";
+import { pendingText } from "@/lib/plays";
 
 const FAILED = Symbol("failed");
 const today = () => new Date().toLocaleDateString("sv-SE"); // yerel YYYY-AA-GG
@@ -132,6 +134,31 @@ const IddaaCard = ({ onTab }) => {
   );
 };
 
+const NetCard = ({ onTab }) => {
+  const { user, authReady, playsVersion } = useCoupon();
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    if (!user) { setData(null); return undefined; }
+    let live = true;
+    playApi.get("/summary").then((r) => live && setData(r.data.current)).catch(() => live && setData(FAILED));
+    return () => { live = false; };
+  }, [user, playsVersion]);
+  const waiting = data && data !== FAILED && pendingText(data);
+  return (
+    <Panel testId="dash-net" title="Bu ay net" icon={NotebookPen} action={<GoButton testId="dash-net-link" onClick={() => onTab("harcama")}>Harcama Günlüğüm</GoButton>}>
+      {!authReady ? null : !user ? <p className="text-sm text-slate-400">Harcama ve kazancınızın özeti giriş yapınca burada görünür.</p>
+        : data === FAILED ? <p className="text-sm text-slate-500">Özet alınamadı.</p>
+          : !data ? <Loader2 className="h-5 w-5 animate-spin text-amber-400" /> : (
+            <div>
+              <p data-testid="dash-net-value" className="font-display text-3xl sm:text-4xl font-black text-slate-50 tabular-nums break-words">{money(data.net)}</p>
+              <p className="mt-1.5 text-sm text-slate-400">Harcanan {money(data.spent)} · Kazanılan {waiting && !data.won ? "belli değil" : money(data.won)}</p>
+              {waiting && <p className="mt-1.5 text-xs text-amber-300">{waiting}</p>}
+            </div>
+          )}
+    </Panel>
+  );
+};
+
 const DraftsCard = () => {
   const { user, authReady, drafts, setOpen } = useCoupon();
   return (
@@ -167,6 +194,7 @@ const DashboardPage = ({ onTab }) => {
     <Stories stories={stories} onTab={onTab} />
     <Banners banners={banners} onTab={onTab} />
     <Campaigns campaigns={campaigns} onTab={onTab} />
+    <NetCard onTab={onTab} />
     <IddaaCard onTab={onTab} />
     <div className="grid lg:grid-cols-2 gap-6 items-start">
       {GAME_IDS.map((id) => <GameCard key={id} game={GAMES[id]} onTab={onTab} />)}

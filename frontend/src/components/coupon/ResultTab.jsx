@@ -106,7 +106,7 @@ const ResultTab = ({ onNeedAuth }) => {
             <span>Sonucu dışa aktar</span>
             <ExportButtons resultDrawId={draw.id} onNeedAuth={onNeedAuth} testId="coupon-result-export" />
           </div>
-          <p className="text-[10px] text-slate-500 leading-relaxed px-1">Dolu toplar son çekilişte çıkan sayılardır. Sağdaki değer {game.bonusMax ? "ana sayı + artı top isabetidir" : "tutan sayı adedidir"}; yeşil olanlar ikramiye kategorisidir ({game.winningText}).</p>
+          <p className="text-[10px] text-slate-500 leading-relaxed px-1">Dolu toplar son çekilişte çıkan sayılardır. Sağdaki değer {game.bonusMax ? "ana sayı + artı top isabetidir" : "tutan sayı adedidir"}; yeşil olanlar ikramiye kategorisidir ({game.winningText}). Kesin sonuç için biletinizi resmi kanaldan sorgulayın.</p>
         </>
       )}
     </div>

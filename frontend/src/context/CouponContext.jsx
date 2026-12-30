@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { authApi, couponApi, errorText, downloadBlob, TOKEN_KEY } from "@/lib/api";
+import { authApi, couponApi, playApi, errorText, downloadBlob, TOKEN_KEY } from "@/lib/api";
 import { GAME_IDS, gameOf } from "@/lib/games";
 import { BY_HAND, balanceColumns, planAdd, withBonus } from "@/lib/bonus";
 
@@ -53,6 +53,7 @@ export const CouponProvider = ({ children }) => {
   const [saving, setSaving] = useState(false);
   const [balanced, setBalancedState] = useState(() => localStorage.getItem(BALANCED_KEY) !== "0");
   const [undo, setUndo] = useState(null); // son dengeleme ya da optimize aktarımından önceki kolonlar
+  const [playsVersion, setPlaysVersion] = useState(0); // harcama kayıtları değişince artar
   const draft = coupons[game];
 
   // Etkin oyunun açık kuponunu günceller; target verilirse o oyunun kuponunu
@@ -75,6 +76,12 @@ export const CouponProvider = ({ children }) => {
     try {
       const { data } = await couponApi.get("");
       setDrafts(data);
+      // Oynandı işareti konan kupon artık düzenlenemez: açık kupon ondan ayrılır, kaydedilmemiş farkı varsa kaybolmaz
+      setCoupons((all) => Object.fromEntries(Object.entries(all).map(([g, d]) => {
+        const played = d.id && data.find((c) => c.id === d.id && c.status === "oynandi");
+        if (!played) return [g, d];
+        return [g, signature(played.columns) === signature(d.columns) ? EMPTY_DRAFT : { ...d, id: null }];
+      })));
     } catch (err) {
       if (err.response?.status === 401) logout("Oturumunuz kapandı, lütfen yeniden giriş yapın.");
       else toast.error(errorText(err, "Taslak kuponlar yüklenemedi"));
@@ -155,6 +162,10 @@ export const CouponProvider = ({ children }) => {
       else if (err.response?.status === 404 && draft.id) {
         setDraft((d) => ({ ...d, id: null }));
         toast.error("Bu taslak artık yok; tekrar kaydederseniz yeni taslak olarak eklenir.");
+      } else if (err.response?.status === 409 && draft.id) {
+        setDraft((d) => ({ ...d, id: null }));
+        toast.error("Bu kupon oynandı olarak işaretli. Tekrar kaydederseniz yeni taslak olarak eklenir.");
+        loadDrafts();
       } else toast.error(errorText(err, "Kupon kaydedilemedi"));
       return false;
     } finally {
@@ -164,8 +175,33 @@ export const CouponProvider = ({ children }) => {
 
   const openDraft = (c) => {
     const target = gameOf(c.game).id;
-    setDraft({ id: c.id, name: c.name, columns: c.columns.map(storedColumn) }, target);
+    const played = c.status === "oynandi"; // kilitli: kopyası yeni kupon olarak açılır
+    if (played) toast.info("Oynanan kupon kilitli. Kopyası yeni kupon olarak açıldı.");
+    setDraft({ id: played ? null : c.id, name: played ? `${c.name.slice(0, 72)} kopya` : c.name, columns: c.columns.map(storedColumn) }, target);
     setGame(target);
+  };
+
+  const playsChanged = () => { setPlaysVersion((v) => v + 1); loadDrafts(); };
+  const markPlayed = async (body) => {
+    try {
+      const { data } = await playApi.post("/coupons", body);
+      toast.success(`${data.length} kupon oynandı olarak işaretlendi`);
+      playsChanged();
+      return true;
+    } catch (err) {
+      if (err.response?.status === 401) logout("Oturumunuz kapandı, lütfen yeniden giriş yapın.");
+      else toast.error(errorText(err, "Kupon işaretlenemedi"));
+      return false;
+    }
+  };
+  const unmarkPlayed = async (c) => {
+    try {
+      await playApi.delete(`/${c.play.id}`);
+      toast.success("Oynandı işareti geri alındı");
+      playsChanged();
+    } catch (err) {
+      toast.error(errorText(err, "İşaret geri alınamadı"));
+    }
   };
 
   const deleteDraft = async (c) => {
@@ -232,8 +268,9 @@ export const CouponProvider = ({ children }) => {
     draft, drafts, open, setOpen, saving, game, setGame, coupons,
     balanced, setBalanced, replaceColumns, balanceBonuses, canUndoBalance, undoBalance, setBonus,
     addColumns, removeColumn, setName, newDraft, importCoupon, saveDraft, openDraft, deleteDraft, exportCoupon, shareDraft, unshareDraft,
+    playsVersion, playsChanged, markPlayed, unmarkPlayed,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [user, authReady, coupons, game, drafts, open, saving, balanced, undo]);
+  }), [user, authReady, coupons, game, drafts, open, saving, balanced, undo, playsVersion]);
 
   return <CouponContext.Provider value={value}>{children}</CouponContext.Provider>;
 };

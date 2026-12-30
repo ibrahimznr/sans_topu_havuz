@@ -3,6 +3,7 @@ import { PlusCircle, Loader2, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, Label } from "@/components/Panel";
 import BulkEntry from "@/components/draws/BulkEntry";
+import { PrizeFields, prizeError, prizeTexts, prizeValues } from "@/components/plays/PrizeFields";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -27,20 +28,28 @@ const DrawEntry = ({ game, onAdded }) => {
   const [main, setMain] = useState(empty);
   const [bonus, setBonus] = useState("");
   const [loading, setLoading] = useState(false);
+  const [prizes, setPrizes] = useState(() => prizeTexts());
   const [bulk, setBulk] = useState(false);
   const error = validate(game, main, bonus);
 
   const submit = async (e) => {
     e.preventDefault();
     if (error) return toast.error(error);
+    const badPrize = game.bonusMax && prizeError(prizes);
+    if (badPrize) return toast.error(badPrize);
     setLoading(true);
     try {
       const body = { draw_date: date || null, main_numbers: main.map(Number) };
-      if (game.bonusMax) body.bonus_number = Number(bonus);
+      if (game.bonusMax) {
+        body.bonus_number = Number(bonus);
+        const amounts = prizeValues(prizes);
+        if (Object.keys(amounts).length) body.prizes = amounts;
+      }
       await game.drawApi.post("", body);
       toast.success("Çekiliş kaydedildi");
       setMain(empty());
       setBonus("");
+      setPrizes(prizeTexts());
       onAdded();
     } catch (err) {
       const d = err.response?.data?.detail;
@@ -73,6 +82,12 @@ const DrawEntry = ({ game, onAdded }) => {
             <div className="flex flex-col gap-2"><Label>Artı</Label>
               <input data-testid="draw-bonus-input" type="number" min={1} max={game.bonusMax} value={bonus} placeholder="+" onChange={(e) => setBonus(e.target.value)} className="field ball-input ball-input-bonus" />
             </div>
+          )}
+          {game.bonusMax && (
+            <details data-testid="draw-prizes" className="lg:order-last lg:basis-full">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-300">İkramiye tutarları (isteğe bağlı)</summary>
+              <div className="mt-3"><PrizeFields texts={prizes} onChange={setPrizes} testPrefix="draw-prize" /></div>
+            </details>
           )}
           <button data-testid="draw-submit-button" type="submit" disabled={loading || !!error} className="btn btn-primary btn-lg lg:ml-auto justify-center">
             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlusCircle className="h-5 w-5" />} Kaydet & Eşleştir

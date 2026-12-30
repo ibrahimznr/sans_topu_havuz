@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Share2, Copy, Check, Link2Off, ScanLine, WandSparkles } from "lucide-react";
+import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Share2, Copy, Check, Link2Off, ScanLine, WandSparkles, Lock, Undo2, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 import { errorText, shareUrl } from "@/lib/api";
 import { Ball, ComboBalls } from "@/components/Ball";
 import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
 import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import ResultTab from "@/components/coupon/ResultTab";
+import PlayPanel from "@/components/coupon/PlayPanel";
 import ImportTab from "@/components/coupon/ImportTab";
 import OptimizeTab from "@/components/coupon/OptimizeTab";
 import { BonusControls, BonusPicker, CouponReport } from "@/components/coupon/BonusPanel";
@@ -13,6 +14,8 @@ import ExportButtons from "@/components/coupon/ExportButtons";
 import { useSite } from "@/context/SiteContext";
 import { legalUrl } from "@/lib/site";
 import { confirmAction } from "@/components/ConfirmBar";
+import { fmtDay } from "@/components/coupon/ResultTab";
+import { money } from "@/lib/money";
 
 const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -251,8 +254,34 @@ const ShareRow = ({ c }) => {
   );
 };
 
-const SavedTab = ({ onOpened }) => {
+// Oynanan kupon: tarih, ödenen tutar, işareti geri alma ve grubun ortak karnesi
+const PlayedRow = ({ c, drafts }) => {
+  const { unmarkPlayed } = useCoupon();
+  const [report, setReport] = useState(false);
+  const p = c.play;
+  if (!p) return null;
+  const mates = p.group_id ? drafts.filter((d) => d.play?.group_id === p.group_id) : [];
+  const undo = async () => {
+    if (await confirmAction({ title: `"${c.name}" oynandı işareti geri alınsın mı?`, message: `${money(p.paid)} harcama kaydı günlükten silinir, kupon yeniden düzenlenebilir.`, confirmText: "Geri Al", tone: "warning" })) unmarkPlayed(c);
+  };
+  return (
+    <div className="mt-2.5 pt-2.5 border-t border-slate-800 space-y-2" data-testid={`coupon-played-${c.id}`}>
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-200"><Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" /> Oynandı · {fmtDay(p.date)} · {money(p.paid)}</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold">
+        <button type="button" data-testid={`coupon-unplay-${c.id}`} onClick={undo} className="inline-flex items-center gap-1 text-slate-400 hover:text-amber-300"><Undo2 className="h-3.5 w-3.5" /> İşareti geri al</button>
+        {mates.length > 1 && !!gameOf(c.game).bonusMax && <button type="button" data-testid={`coupon-group-report-${c.id}`} aria-expanded={report} onClick={() => setReport(!report)} className="text-slate-400 hover:text-amber-300">{p.group_name} karnesi ({mates.length} kupon)</button>}
+      </div>
+      {report && <CouponReport columns={mates.flatMap((d) => d.columns)} cost={mates.reduce((s, d) => s + d.play.paid, 0)} balance />}
+    </div>
+  );
+};
+
+const SavedTab = ({ onOpened, onPlay }) => {
   const { drafts, coupons, openDraft, deleteDraft } = useCoupon();
+  const [picked, setPicked] = useState(null); // null: tek tek; dizi: birlikte işaretlenecek kuponlar
+  const waiting = drafts.filter((c) => c.status !== "oynandi");
+  const pickedGame = picked?.length ? gameOf(drafts.find((c) => c.id === picked[0])?.game).id : null;
+  const toggle = (id) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   if (!drafts.length) return <div className="flex-1 p-4"><div className="coupon-bubble coupon-bubble-in text-sm text-slate-300">Henüz kayıtlı taslak kuponunuz yok.</div></div>;
 
   const open = async (c) => {
@@ -267,20 +296,28 @@ const SavedTab = ({ onOpened }) => {
   };
 
   return (
+    <>
     <div className="flex-1 overflow-y-auto p-3 space-y-2" data-testid="coupon-saved-list">
+      {waiting.length > 1 && (picked
+        ? <p className="px-1 text-xs text-slate-400">Birlikte oynadığınız kuponları seçin (aynı oyun, en fazla 10).</p>
+        : <button type="button" data-testid="coupon-pick-many" onClick={() => setPicked([])} className="btn btn-ghost w-full justify-center text-sm"><CheckCheck className="h-4 w-4 text-amber-400" /> Birden Fazla Kuponu İşaretle</button>)}
       {drafts.map((c) => (
         <div key={c.id} data-testid={`coupon-saved-${c.id}`} className={`rounded-xl border p-3 ${coupons[gameOf(c.game).id].id === c.id ? "border-amber-500/60 bg-amber-500/5" : "border-slate-800 bg-slate-900/60"}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-100 truncate">{c.name}</p>
+              <p className="text-sm font-semibold text-slate-100 truncate">
+                {picked && c.status !== "oynandi" && <input type="checkbox" data-testid={`coupon-pick-${c.id}`} aria-label={`${c.name} kuponunu seç`} checked={picked.includes(c.id)} onChange={() => toggle(c.id)}
+                  disabled={!picked.includes(c.id) && (picked.length >= 10 || (!!pickedGame && pickedGame !== gameOf(c.game).id))} className="mr-2 h-4 w-4 align-[-2px] accent-amber-500" />}
+                {c.name}
+              </p>
               <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
                 <span data-testid={`coupon-saved-game-${c.id}`} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 bg-slate-800 text-slate-300">{(() => { const G = gameOf(c.game); return <><G.icon className="h-3 w-3" />{G.short}</>; })()}</span>
-                {c.columns.length} kolon · Taslak · {fmtDate(c.updated_at)}
+                {c.columns.length} kolon · {c.status === "oynandi" ? "Oynandı" : "Taslak"} · {fmtDate(c.updated_at)}
               </p>
             </div>
             <div className="flex gap-1 shrink-0">
-              <button onClick={() => open(c)} className="p-1.5 rounded-md text-slate-400 hover:text-amber-300 hover:bg-slate-800" aria-label="Taslağı aç" title="Aç ve düzenle"><FolderOpen className="h-4 w-4" /></button>
-              <button onClick={() => remove(c)} className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800" aria-label="Taslağı sil" title="Sil"><Trash2 className="h-4 w-4" /></button>
+              <button onClick={() => open(c)} className="p-1.5 rounded-md text-slate-400 hover:text-amber-300 hover:bg-slate-800" aria-label={c.status === "oynandi" ? "Kopyasını aç" : "Taslağı aç"} title={c.status === "oynandi" ? "Kopyasını aç" : "Aç ve düzenle"}><FolderOpen className="h-4 w-4" /></button>
+              {c.status !== "oynandi" && <button onClick={() => remove(c)} className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800" aria-label="Taslağı sil" title="Sil"><Trash2 className="h-4 w-4" /></button>}
             </div>
           </div>
           <div className="mt-2 space-y-1">
@@ -292,9 +329,19 @@ const SavedTab = ({ onOpened }) => {
             <ExportButtons coupon={c} testId={`coupon-saved-export-${c.id}`} />
           </div>
           <ShareRow c={c} />
+          {c.status === "oynandi" ? <PlayedRow c={c} drafts={drafts} /> : !picked && (
+            <button type="button" data-testid={`coupon-play-${c.id}`} onClick={() => onPlay([c])} className="btn btn-ghost mt-2.5 w-full justify-center text-sm"><Check className="h-4 w-4" /> Oynandı Olarak İşaretle</button>
+          )}
         </div>
       ))}
     </div>
+    {picked && (
+      <div className="flex gap-2 border-t border-slate-800 p-3 bg-slate-950/60">
+        <button type="button" onClick={() => setPicked(null)} className="btn btn-ghost">Vazgeç</button>
+        <button type="button" data-testid="coupon-pick-done" disabled={!picked.length} onClick={() => onPlay(drafts.filter((c) => picked.includes(c.id)))} className="btn btn-primary flex-1 justify-center">Seçilenleri İşaretle ({picked.length})</button>
+      </div>
+    )}
+    </>
   );
 };
 
@@ -304,6 +351,7 @@ const CouponDock = ({ onTab }) => {
   const [authFor, setAuthFor] = useState(null); // "save" | "saved" | "login"
   const [importing, setImporting] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
+  const [playing, setPlaying] = useState(null); // oynandı olarak işaretlenecek kuponlar
   const n = draft.columns.length;
   const totalCols = GAME_IDS.reduce((s, g) => s + coupons[g].columns.length, 0);
 
@@ -334,6 +382,8 @@ const CouponDock = ({ onTab }) => {
             <div className="flex-1 overflow-y-auto p-4">
               <AuthForm onCancel={() => setAuthFor(null)} onDone={() => { if (authFor === "saved") setTab("saved"); else if (authFor === "result") setTab("result"); setAuthFor(null); }} />
             </div>
+          ) : playing && user ? (
+            <PlayPanel coupons={playing} onClose={() => { setPlaying(null); setTab("saved"); }} />
           ) : importing ? (
             <ImportTab onClose={() => { setImporting(false); setTab("draft"); }} />
           ) : optimizing ? (
@@ -352,7 +402,7 @@ const CouponDock = ({ onTab }) => {
                 </button>
               </nav>
               {tab !== "saved" && <GameBar />}
-              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} onImport={() => setImporting(true)} onOptimize={() => setOptimizing(true)} />}
+              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} onPlay={setPlaying} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} onImport={() => setImporting(true)} onOptimize={() => setOptimizing(true)} />}
             </>
           )}
         </section>

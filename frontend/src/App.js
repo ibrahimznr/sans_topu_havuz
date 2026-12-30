@@ -20,6 +20,7 @@ import DashboardPage from "@/components/dashboard/DashboardPage";
 import GamesDashboardPage from "@/components/dashboard/GamesDashboardPage";
 import IddaaPage from "@/components/iddaa/IddaaPage";
 import IddaaResultsPage from "@/components/iddaa/IddaaResultsPage";
+import PlayLogPage from "@/components/plays/PlayLogPage";
 import CouponDock from "@/components/coupon/CouponDock";
 import { SiteProvider, useSite } from "@/context/SiteContext";
 import SiteFooter from "@/components/site/SiteFooter";
@@ -100,7 +101,7 @@ function App() {
       <div className="flex-1 min-w-0">
       <Header tab={tab} onTab={setTab} onMenu={() => setMenuOpen(true)} theme={theme} onToggleTheme={toggleTheme} />
       <Announcement />
-      {TABS.find((t) => t.id === tab)?.soon ? <ComingSoonPage key={tab} tab={TABS.find((t) => t.id === tab)} /> : tab === "dashboard" ? <DashboardPage onTab={setTab} /> : tab === "gamesdash" ? <GamesDashboardPage onTab={setTab} /> : tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : tab === "superloto" ? <SuperLotoPage /> : tab === "iddaa" ? <IddaaPage onResults={() => setTab("iddaaresults")} /> : tab === "iddaaresults" ? <IddaaResultsPage onMatches={() => setTab("iddaa")} /> : (
+      {TABS.find((t) => t.id === tab)?.soon ? <ComingSoonPage key={tab} tab={TABS.find((t) => t.id === tab)} /> : tab === "dashboard" ? <DashboardPage onTab={setTab} /> : tab === "gamesdash" ? <GamesDashboardPage onTab={setTab} /> : tab === "harcama" ? <PlayLogPage /> : tab === "ids" ? <IdGeneratorPage /> : tab === "draws" ? <DrawsPage /> : tab === "bulk" ? <BulkLookupPage total={total} /> : tab === "test" ? <BacktestPage /> : tab === "superloto" ? <SuperLotoPage /> : tab === "iddaa" ? <IddaaPage onResults={() => setTab("iddaaresults")} /> : tab === "iddaaresults" ? <IddaaResultsPage onMatches={() => setTab("iddaa")} /> : (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-6">
         <Hero stats={stats} onGenerate={generate} generating={generating} onClear={clear} clearing={clearing} />
         <IdSearch total={total} resetKey={resetKey} />

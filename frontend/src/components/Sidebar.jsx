@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins, Trophy, Goal, ClipboardCheck, LayoutDashboard, LayoutGrid, Gamepad2, Blocks, Dices, Crown } from "lucide-react";
+import { Dice5, Layers, Hash, BarChart3, ScanSearch, PanelLeftClose, FlaskConical, PanelLeftOpen, X, Clover, ChevronDown, Sparkles, Gem, Grid3x3, Ticket, Coins, Trophy, Goal, ClipboardCheck, LayoutDashboard, LayoutGrid, Gamepad2, Blocks, Dices, Crown, NotebookPen } from "lucide-react";
 
 export const TABS = [
   { id: "dashboard", label: "Dashboard", desc: "Genel bakış", icon: LayoutDashboard },
+  { id: "harcama", label: "Harcama Günlüğüm", desc: "Harcama, kazanç ve net", icon: NotebookPen },
   { id: "iddaa", label: "Maçlar & Kupon", desc: "Oran ve tahminler", icon: Goal, group: "iddaa" },
   { id: "iddaaresults", label: "Maç Sonuçları", desc: "Skorlar & sonuç kuponu", icon: ClipboardCheck, group: "iddaa" },
   { id: "kazikazan", label: "Kazı Kazan", desc: "Hazırlanıyor", icon: Coins, soon: true },

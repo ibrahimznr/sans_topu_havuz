@@ -3,7 +3,7 @@ import io
 import re
 import uuid
 from datetime import datetime, timezone
-from typing import Callable, List, Optional
+from typing import Callable, Dict, List, Optional
 
 import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
@@ -13,14 +13,39 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 from pydantic import BaseModel, Field, field_validator
 
+from plays import PRIZE_KEYS
+
 M34 = (1 << 34) - 1
 DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})|(\d{1,2})[./](\d{1,2})[./](\d{4})")
+
+
+def clean_prizes(v: Optional[dict]) -> Optional[dict]:
+    """İkramiye tutarları (TL): girilmeyen kategori hiç yazılmaz, 0 kabul edilmiş sayılmaz."""
+    out = {}
+    for key, amount in (v or {}).items():
+        if key not in PRIZE_KEYS:
+            raise ValueError("Bilinmeyen ikramiye kategorisi.")
+        if amount is None:
+            continue
+        if not 0 <= amount <= 100_000_000_000:  # NaN de buraya takılır
+            raise ValueError("İkramiye tutarı 0 ya da daha büyük olmalıdır.")
+        out[key] = round(amount, 2)
+    return out or None
+
+
+class PrizesIn(BaseModel):
+    prizes: Dict[str, Optional[float]]
+
+    _prizes = field_validator("prizes")(clean_prizes)
 
 
 class DrawIn(BaseModel):
     draw_date: Optional[str] = None
     main_numbers: List[int] = Field(min_length=5, max_length=5)
     bonus_number: int = Field(ge=1, le=14)
+    prizes: Optional[Dict[str, Optional[float]]] = None  # kategori → kişi başı ikramiye; isteğe bağlı
+
+    _prizes = field_validator("prizes")(clean_prizes)
 
     @field_validator("main_numbers")
     @classmethod
@@ -194,8 +219,15 @@ def make_draws_router(db, state: dict, mask_of: Callable, decode: Callable) -> A
     col = db.draws
 
     async def insert(d: DrawIn) -> Draw:
-        if await col.find_one({"draw_date": d.draw_date, "main_numbers": d.main_numbers, "bonus_number": d.bonus_number}):
-            raise ValueError("Bu çekiliş zaten kayıtlı")
+        same = {"draw_date": d.draw_date, "main_numbers": d.main_numbers, "bonus_number": d.bonus_number}
+        existing = await col.find_one(same)
+        if existing:
+            if not d.prizes:
+                raise ValueError("Bu çekiliş zaten kayıtlı")
+            # Aynı çekiliş ikramiye tutarlarıyla yeniden girildi: ikinci kayıt açılmaz, tutarlar tamamlanır
+            prizes = {**(existing.get("prizes") or {}), **d.prizes}
+            return Draw(**await col.find_one_and_update({"_id": existing["_id"]}, {"$set": {"prizes": prizes}},
+                                                        projection={"_id": 0}, return_document=True))
         draw = Draw(**d.model_dump(), id=str(uuid.uuid4()), created_at=datetime.now(timezone.utc).isoformat())
         await col.insert_one(draw.model_dump())
         return draw
@@ -306,6 +338,14 @@ def make_draws_router(db, state: dict, mask_of: Callable, decode: Callable) -> A
         if not doc:
             raise HTTPException(404, "Çekiliş bulunamadı")
         return await match(Draw(**doc), True)
+
+    @router.put("/{draw_id}/prizes", response_model=Draw)
+    async def set_prizes(draw_id: str, body: PrizesIn):
+        doc = await col.find_one_and_update({"id": draw_id}, {"$set": {"prizes": body.prizes}},
+                                            projection={"_id": 0}, return_document=True)
+        if not doc:
+            raise HTTPException(404, "Çekiliş bulunamadı")
+        return doc
 
     @router.delete("/{draw_id}")
     async def delete_draw(draw_id: str):

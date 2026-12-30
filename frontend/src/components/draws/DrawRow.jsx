@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ChevronDown, Trash2, Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { ChevronDown, Trash2, Loader2, Banknote, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { fmt } from "@/lib/api";
 import { ComboBalls } from "@/components/Ball";
 import MatchDetail from "@/components/draws/MatchDetail";
+import { PrizeEditor } from "@/components/plays/PrizeFields";
 
 const ExactBadge = ({ game, m, id }) => {
   if (!m.pool_size) return <span className="text-xs text-slate-500">{game.label} havuzu boş — önce kombinasyon üretin</span>;
@@ -23,6 +24,8 @@ const DrawRow = ({ game, draw, onDelete }) => {
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [prizes, setPrizes] = useState(draw.prizes);
+  const [pricing, setPricing] = useState(false);
   const m = draw.match;
 
   const toggle = async () => {
@@ -50,6 +53,9 @@ const DrawRow = ({ game, draw, onDelete }) => {
           {m.tiers.filter((t) => game.rowTierHits.includes(t.hits)).map((t) => (
             <span key={t.hits} className="text-[11px] font-mono text-slate-400 bg-slate-800/60 rounded-md px-2 py-1">{t.hits}/{game.pick}: {fmt(t.count)}</span>
           ))}
+          {game.bonusMax && (
+            <button data-testid={`draw-prizes-${draw.id}`} onClick={() => setPricing((x) => !x)} aria-expanded={pricing} title="İkramiye tutarları" aria-label="İkramiye tutarları" className={`p-2 rounded-md hover:text-amber-300 hover:bg-slate-800 transition-colors ${prizes ? "text-amber-400" : "text-slate-400"}`}><Banknote className="h-4 w-4" /></button>
+          )}
           <button data-testid={`draw-expand-${draw.id}`} onClick={toggle} className="p-2 rounded-md text-slate-400 hover:text-amber-300 hover:bg-slate-800 transition-colors" aria-label="Detay">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />}
           </button>
@@ -58,6 +64,7 @@ const DrawRow = ({ game, draw, onDelete }) => {
           </button>
         </div>
       </div>
+      {pricing && <PrizeEditor draw={{ ...draw, prizes }} onSaved={(p) => { setPrizes(p); setPricing(false); }} />}
       {open && detail && <MatchDetail game={game} detail={detail} drawId={draw.id} />}
     </li>
   );

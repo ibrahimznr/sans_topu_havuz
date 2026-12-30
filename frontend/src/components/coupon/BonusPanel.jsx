@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Scale, Undo2 } from "lucide-react";
-import { couponApi } from "@/lib/api";
-import { useCoupon } from "@/context/CouponContext";
+import { couponApi, playApi } from "@/lib/api";
+import { MAX_COLUMNS, useCoupon } from "@/context/CouponContext";
 import { useSite } from "@/context/SiteContext";
 import { ALL_BONUSES, BONUS_MAX, bonusCounts, isBalanced, missingBonuses, prizeChance, spread, takenBonuses } from "@/lib/bonus";
 
@@ -67,7 +67,8 @@ const useThreePlus = (columns) => {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    couponApi.post("/three-plus", { fives: key.split("|").map((f) => f.split(",").map(Number)) })
+    const fives = key.split("|").map((f) => f.split(",").map(Number));
+    (fives.length > MAX_COLUMNS ? playApi : couponApi).post("/three-plus", { fives })
       .then(({ data }) => live && setState({ key, p3: data.p3 }))
       .catch(() => live && setState({ key, p3: null }));
     return () => { live = false; };
@@ -82,7 +83,8 @@ const Row = ({ label, children, testId }) => (
   </div>
 );
 
-export const CouponReport = ({ columns }) => {
+// cost: ödenen gerçek tutar (oynanan grup); balance: artı top dengesi satırı
+export const CouponReport = ({ columns, cost = null, balance = false }) => {
   const { settings } = useSite();
   const [open, setOpen] = useState(() => localStorage.getItem(REPORT_KEY) !== "1");
   const { ready, p3, retry } = useThreePlus(columns);
@@ -99,6 +101,7 @@ export const CouponReport = ({ columns }) => {
       <dl className="mt-2 space-y-1 text-xs">
         <Row label="Farklı artı top" testId="report-distinct">{k} / {BONUS_MAX}</Row>
         <Row label="Eksik artı toplar" testId="report-missing">{missing.length ? missing.join(", ") : "Yok"}</Row>
+        {balance && <Row label="Artı top dengesi" testId="report-balance">{isBalanced(columns) ? "Dengeli" : "Dengeli değil"}</Row>}
         <Row label="En az bir ikramiye ihtimali" testId="report-chance">
           {chance != null ? percent(chance) : ready ? failed : "Hesaplanıyor"}
         </Row>
@@ -106,7 +109,7 @@ export const CouponReport = ({ columns }) => {
         {columns.length === 20 && <p data-testid="report-p3-random" className="text-[11px] text-slate-500 text-right">rastgele 20 kolon ortalaması: yaklaşık {RANDOM_20}</p>}
         <Row label="Sayıların kullanımı (en az - en çok)" testId="report-usage">{dist.min} - {dist.max}</Row>
         <Row label="İki kolonda en çok ortak sayı" testId="report-shared">{columns.length > 1 ? dist.shared : "Tek kolon"}</Row>
-        <Row label="Toplam maliyet" testId="report-cost"><span className="font-normal text-slate-400">{columns.length} × {money(price)} = </span>{money(columns.length * price)}</Row>
+        <Row label="Toplam maliyet" testId="report-cost">{cost != null ? money(cost) : <><span className="font-normal text-slate-400">{columns.length} × {money(price)} = </span>{money(columns.length * price)}</>}</Row>
       </dl>
       <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Bu oran en küçük ikramiyeleri de kapsar, kâr anlamına gelmez. 5+1 ihtimalini artırmaz.</p>
       <p className="mt-1 text-[11px] leading-relaxed text-slate-500">Optimize etmek kolon başına ortalama kazancı ve 5+1 ihtimalini artırmaz.</p>

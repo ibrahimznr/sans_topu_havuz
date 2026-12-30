@@ -20,6 +20,7 @@ from prize_odds import TOTAL_FIVES, three_plus_count
 
 MAX_COLUMNS = 20
 MAX_COUPONS = 200
+LOCKED = "Bu kupon oynandı olarak işaretli, kolonları kilitli. Değiştirmek için önce işareti geri alın."
 SCANS_PER_MINUTE = 10   # IP başına; yazı tanıma işlemciyi yorar
 SCAN_QUEUE = 5          # aynı anda bekleyen en fazla tarama
 OPTIMIZE_PER_MINUTE = 30  # IP başına
@@ -158,7 +159,8 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
 
     def shared_view(d: dict) -> dict:
         # Bağlantıyı açan herkes görür: sahibi, kupon id'si, e-posta vb. yok; yalnızca ad ve kolon sayıları.
-        return {"name": d["name"], "game": game_of(d), "status": d["status"], "columns": numbers_only(d["columns"]),
+        # Kuponun oynanıp oynanmadığı da harcama bilgisidir: durum hep "taslak" görünür.
+        return {"name": d["name"], "game": game_of(d), "status": "taslak", "columns": numbers_only(d["columns"]),
                 "updated_at": d["updated_at"]}
 
     async def find_shared(token: str) -> dict:
@@ -277,13 +279,21 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
         d = await find_shared(token)
         return await export_response(d["name"], d["columns"], format, await find_draw(draw_id, game_of(d)), game_of(d))
 
+    async def missing_or_locked(coupon_id: str, user_id: str):
+        if await col.find_one({"id": coupon_id, "user_id": user_id}, {"_id": 1}):
+            raise HTTPException(409, LOCKED)
+        raise HTTPException(404, "Kupon bulunamadı.")
+
     def default_name() -> str:
         return "Taslak " + datetime.now().strftime("%d.%m.%Y %H:%M")
 
     @router.get("")
     async def list_coupons(u: dict = Depends(current_user)):
         docs = await col.find({"user_id": u["id"]}, {"_id": 0}).sort("updated_at", -1).to_list(MAX_COUPONS)
-        return [public(d) for d in docs]
+        plays = {p["coupon_id"]: p async for p in db.plays.find(
+            {"user_id": u["id"], "kind": "coupon"},
+            {"_id": 0, "id": 1, "coupon_id": 1, "date": 1, "paid": 1, "group_id": 1, "group_name": 1})}
+        return [{**public(d), "play": plays.get(d["id"])} for d in docs]
 
     @router.post("")
     async def create_coupon(body: CouponIn, u: dict = Depends(current_user)):
@@ -340,17 +350,17 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
         upd = {"game": body.game, "columns": body.column_docs(), "updated_at": datetime.now(timezone.utc).isoformat()}
         if (body.name or "").strip():
             upd["name"] = body.name.strip()
-        res = await col.find_one_and_update({"id": coupon_id, "user_id": u["id"]}, {"$set": upd},
+        res = await col.find_one_and_update({"id": coupon_id, "user_id": u["id"], "status": {"$ne": "oynandi"}}, {"$set": upd},
                                             projection={"_id": 0}, return_document=True)
         if not res:
-            raise HTTPException(404, "Kupon bulunamadı.")
+            await missing_or_locked(coupon_id, u["id"])
         return public(res)
 
     @router.delete("/{coupon_id}")
     async def delete_coupon(coupon_id: str, u: dict = Depends(current_user)):
-        res = await col.delete_one({"id": coupon_id, "user_id": u["id"]})
+        res = await col.delete_one({"id": coupon_id, "user_id": u["id"], "status": {"$ne": "oynandi"}})
         if not res.deleted_count:
-            raise HTTPException(404, "Kupon bulunamadı.")
+            await missing_or_locked(coupon_id, u["id"])
         return {"deleted": True}
 
     return router
