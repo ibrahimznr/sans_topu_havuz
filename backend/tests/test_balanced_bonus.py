@@ -86,3 +86,15 @@ def test_old_drafts_and_tag_rules(mongo):  # noqa: F811
         assert requests.post(COUPONS, headers=u["h"], json={"columns": [bad]}).status_code == 422
     sl = {"main_numbers": [1, 2, 3, 4, 5, 6], "source_bonus": 3, "bonus_by": "elle"}
     assert requests.post(COUPONS, headers=u["h"], json={"game": "superloto", "columns": [sl]}).status_code == 422
+
+
+def test_bonus_only_is_a_prize_in_results():
+    from coupon_render import evaluate
+    draw = {"main_numbers": [1, 2, 3, 4, 5], "bonus_number": 7}
+    def result(main, bonus):
+        r = evaluate({"main_numbers": main, "bonus_number": bonus}, draw)
+        return r["key"], r["winning"]
+    assert result([10, 11, 12, 13, 14], 7) == ("0+1", True)
+    assert result([10, 11, 12, 13, 14], 8) == ("0+0", False)
+    assert result([1, 2, 12, 13, 14], 8) == ("2+0", False)
+    assert result([1, 11, 12, 13, 14], 7) == ("1+1", True)

@@ -196,7 +196,7 @@ def render(name: str, columns: List[dict], fmt: str, game: str = "sanstopu") -> 
 # ---------------------------------------------------------------------------
 # Sonuç (son çekilişe göre isabetler)
 # ---------------------------------------------------------------------------
-WINNING = ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1"]
+WINNING = ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1", "0+1"]
 SL_WINNING = ["6", "5", "4", "3"]  # Süper Loto: 6, 5, 4 ve 3 bilen
 GREEN = (22, 163, 74)
 GREEN_SOFT = (240, 253, 244)
@@ -295,7 +295,7 @@ def _result_footer(draw, height, game="sanstopu"):
     draw.line((MARGIN, y - 16, W - MARGIN, y - 16), fill=LINE, width=2)
     draw.text((MARGIN, y), "Dolu toplar son çekilişte çıkan sayılardır; halka olanlar isabet etmemiştir.",
               font=font("regular", 20), fill=MUTED)
-    cats = "6, 5, 4 ve 3 bilen" if game == "superloto" else "5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1"
+    cats = "6, 5, 4 ve 3 bilen" if game == "superloto" else "5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1, 0+1"
     draw.text((MARGIN, y + 30), f"Yeşil: ikramiye kategorisi ({cats}). Taslaktır; resmî sonuç değildir.",
               font=font("regular", 20), fill=MUTED)
     _credit(draw, y + 32)

@@ -24,8 +24,8 @@ export const GAMES = {
     exportFile: (n) => `cekilisler_${n}.xlsx`,
     bulkPlaceholder: "Her satıra bir çekiliş:\n01.06.2026 5,12,23,27,34+8\n2026-05-28 3 9 14 22 31 2",
     excelColumns: "Tarih, Sayı 1–5, Artı Top",
-    winning: ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1"],
-    winningText: "5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1",
+    winning: ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1", "0+1"],
+    winningText: "5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1, 0+1",
   },
   superloto: {
     id: "superloto",
