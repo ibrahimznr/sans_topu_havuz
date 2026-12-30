@@ -25,3 +25,16 @@ export const pendingText = (t) => {
   ].filter(Boolean);
   return `Henüz kesin değil: ${parts.join(", ")}.`;
 };
+
+export const fmtMoment = (iso) => new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+// Limit bilgisi: %50, %80 ve %100 eşiklerinde
+export const levelText = (g) => {
+  if (!g?.level) return null;
+  if (g.locked) return "Aylık limitiniz doldu. Yeni kupon oluşturma ay sonuna kadar kapalı.";
+  return `Aylık limit kullanımı: %${Math.floor(g.percent)}.`;
+};
+
+// Bu tutar eklenirse bu ayın limiti dolar mı (kayıt yine de yapılabilir, yalnızca bilgi verilir)
+export const fillsLimit = (g, date, amount) => !!g && g.limit != null && !g.locked && date.slice(0, 7) === g.month && amount > 0 && g.spent + amount >= g.limit;
+export const FILLS_TEXT = "Bu kayıtla aylık limitiniz doluyor. Yeni kupon oluşturma ay sonuna kadar kapanır.";

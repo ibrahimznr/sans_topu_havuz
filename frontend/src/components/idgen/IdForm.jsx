@@ -32,7 +32,7 @@ const warningFor = ({ min, max, count, meanType, target }) => {
   return null;
 };
 
-const IdForm = ({ onSubmit, loading }) => {
+const IdForm = ({ onSubmit, loading, blocked }) => {
   const [form, setForm] = useState({ min: "1", max: "278256", count: "100", meanType: "none", target: "76699", dist: "stochastic" });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const warning = warningFor(form);
@@ -84,7 +84,7 @@ const IdForm = ({ onSubmit, loading }) => {
             <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" /> {warning}
           </div>
         )}
-        <button data-testid="id-generate-button" type="submit" disabled={loading || !!warning} className="btn btn-primary btn-lg w-full justify-center">
+        <button data-testid="id-generate-button" type="submit" disabled={loading || blocked || !!warning} className="btn btn-primary btn-lg w-full justify-center">
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Wand2 className="h-5 w-5" />}
           {loading ? "Üretiliyor..." : "ID Listesi Üret"}
         </button>

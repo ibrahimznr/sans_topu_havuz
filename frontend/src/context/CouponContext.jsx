@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { authApi, couponApi, playApi, errorText, downloadBlob, TOKEN_KEY } from "@/lib/api";
 import { GAME_IDS, gameOf } from "@/lib/games";
+import { levelText } from "@/lib/plays";
 import { BY_HAND, balanceColumns, planAdd, withBonus } from "@/lib/bonus";
 
 // Her oyunun ayrı açık kuponu vardır (Şans Topu için eski anahtar korunur)
@@ -54,6 +55,8 @@ export const CouponProvider = ({ children }) => {
   const [balanced, setBalancedState] = useState(() => localStorage.getItem(BALANCED_KEY) !== "0");
   const [undo, setUndo] = useState(null); // son dengeleme ya da optimize aktarımından önceki kolonlar
   const [playsVersion, setPlaysVersion] = useState(0); // harcama kayıtları değişince artar
+  const [guard, setGuard] = useState(null); // aylık limit, mola ve bilgi notları (girişsiz: null)
+  const lastLevel = useRef(null);
   const draft = coupons[game];
 
   // Etkin oyunun açık kuponunu günceller; target verilirse o oyunun kuponunu
@@ -98,6 +101,19 @@ export const CouponProvider = ({ children }) => {
 
   useEffect(() => { if (user) loadDrafts(); }, [user, loadDrafts]);
 
+  // Limitin %50, %80 ve %100'üne yeni ulaşılınca bir kez bilgi verilir
+  const applyGuard = useCallback((g) => {
+    if (g && lastLevel.current != null && g.level > lastLevel.current) toast.info(levelText(g));
+    lastLevel.current = g ? g.level : null;
+    setGuard(g);
+  }, []);
+  useEffect(() => {
+    if (!user) { applyGuard(null); return undefined; }
+    let live = true;
+    playApi.get("/status").then(({ data }) => live && applyGuard(data)).catch(() => {});
+    return () => { live = false; };
+  }, [user, playsVersion, open, applyGuard]);
+
   const authenticate = async (mode, body) => {
     const { data } = await authApi.post(mode === "register" ? "/register" : "/login", body);
     localStorage.setItem(TOKEN_KEY, data.token);
@@ -109,6 +125,7 @@ export const CouponProvider = ({ children }) => {
 
   // Kolonlar geldikleri oyunun açık kuponuna eklenir ve kutu o oyuna geçer
   const addColumns = (cols, target = "sanstopu") => {
+    if (guard?.create_block) { toast.info(guard.create_block); return 0; }
     const current = coupons[target];
     if (target !== game) setGame(target);
     const { accepted, freshCount } = planAdd(current.columns, cols, { balanced: balanced && !!gameOf(target).bonusMax, max: MAX_COLUMNS });
@@ -244,6 +261,7 @@ export const CouponProvider = ({ children }) => {
   // resultDrawId verilirse açık kuponun o çekilişe göre sonucu (isabetler renkli) dışa aktarılır.
   const exportCoupon = async (format, coupon = null, resultDrawId = null) => {
     if (!user) return false;
+    if (!coupon && !resultDrawId && guard?.create_block) { toast.info(guard.create_block); return false; }
     try {
       const body = { name: draft.name.trim() || null, game, columns: draft.columns };
       const opts = { params: { format }, responseType: "blob" };
@@ -268,9 +286,9 @@ export const CouponProvider = ({ children }) => {
     draft, drafts, open, setOpen, saving, game, setGame, coupons,
     balanced, setBalanced, replaceColumns, balanceBonuses, canUndoBalance, undoBalance, setBonus,
     addColumns, removeColumn, setName, newDraft, importCoupon, saveDraft, openDraft, deleteDraft, exportCoupon, shareDraft, unshareDraft,
-    playsVersion, playsChanged, markPlayed, unmarkPlayed,
+    guard, applyGuard, playsVersion, playsChanged, markPlayed, unmarkPlayed,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [user, authReady, coupons, game, drafts, open, saving, balanced, undo, playsVersion]);
+  }), [user, authReady, coupons, game, drafts, open, saving, balanced, undo, playsVersion, guard]);
 
   return <CouponContext.Provider value={value}>{children}</CouponContext.Provider>;
 };

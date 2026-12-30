@@ -2,8 +2,6 @@ import axios from "axios";
 
 const api = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/kombinasyonlar` });
 
-export const idApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/id-generator` });
-
 export const drawApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/draws` });
 
 export const backtestApi = axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/backtest` });
@@ -22,6 +20,9 @@ const withAuth = (instance) => {
   });
   return instance;
 };
+
+// Oturum açıksa gönderilir: mola kuralı sunucuda uygulanır
+export const idApi = withAuth(axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/id-generator` }));
 
 export const authApi = withAuth(axios.create({ baseURL: `${process.env.REACT_APP_BACKEND_URL}/api/auth` }));
 

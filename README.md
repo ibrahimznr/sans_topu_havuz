@@ -6,6 +6,8 @@
 
 - **Dashboard** (açılış sayfası): iddaa maç ve kupon özeti, oyunların havuzu, son çekilişi ve öne çıkan sayıları,
   taslak kuponlar ve araçlara kısayollar. Hesaba ait bölümler giriş ister.
+- **Harcama Günlüğüm:** oynanan kuponların harcaması, kazancı ve net sonucu; aylık limit ve mola modu. Ayrıntı: "Harcama
+  Günlüğüm, limit ve mola".
 - **Yönetim paneli** (`/admin`): kullanıcılar ve oynadıkları oyunlar, canlı ziyaretçi hareketleri, banner, hikâye,
   kampanya, site ayarları ve yasal metinler. Ayrıntı: "Yönetim paneli".
 - **Oyun Dashboard** (Şans Oyunları grubunda): Otomatik ID Üreteci, Çekilişler, Toplu ID Sorgu ve Geriye Dönük Test
@@ -111,6 +113,26 @@ yarn start
   Uçlar: `POST|DELETE /api/coupons/{id}/share` (sahibi), `GET /api/coupons/shared/{anahtar}` ve `.../export`,
   `.../result-export` (girişsiz).
 
+## Harcama Günlüğüm, limit ve mola
+
+Uçlar `/api/plays` (`backend/plays.py`, `plays_routes.py`, `play_guard.py`); hepsi giriş ister ve yalnızca sahibinin verisini döner.
+
+- **Oynandı işareti:** kupon `plays` kaydına bağlanır, kolonları kilitlenir (değiştirme ve silme 409). Kolon ücreti ve ödenen
+  tutar kayda yazılır; ücret sonradan değişse de eski kayıt değişmez. Birlikte işaretlenen kuponlar grup olabilir.
+  Diğer oyunlar elle girilir.
+- **Sonuç:** Şans Topu kazancı saklanmaz, her okumada o tarihin çekilişinden ve ikramiye tutarlarından hesaplanır; çekilişi
+  yeniden kaydetmek kazancı katlamaz. Tutar yoksa kayıt "ikramiye tutarı bekleniyor" durumunda kalır ve kesin sayılmaz.
+  Tutarlar çekiliş formunda ya da çekiliş satırındaki banknot düğmesiyle girilir (`PUT /api/draws/{id}/prizes`).
+- **Ay sınırı** Türkiye saatine göredir; kayıt, çekiliş tarihinin ayına yazılır.
+- **Aylık limit** (`play_limits`): düşürme hemen, artırma ve kaldırma 7 gün sonra geçerli olur. Limit dolunca yeni kupon
+  oluşturma, taslak kolonu değiştirme, içe aktarma, optimize etme, kaydetmeden dışa aktarma ve iddaa kuponu ay sonuna kadar
+  403 döner; kayıt silmek ya da düzenlemek kilidi açmaz. Oynanmış kuponun kaydı her zaman açıktır.
+- **Mola** (1 hafta / 1 ay / 3 ay): aynı uçlara ek olarak ID üretme de kapanır; erken bitirilemez, yalnızca uzatılabilir.
+- Girişsiz açık olan uçlarda (optimize, içe aktarma, ID üretme) limit ve mola yalnızca istek oturumla gelirse uygulanır.
+- **Veri:** `GET /export-all` tüm veriyi Excel olarak verir; `DELETE /api/plays?confirm=true` kayıtları siler, limit, mola ve ay
+  kilidi kalır (limiti olanın bu ayki toplam tutarı ay sonuna kadar hesapta tutulur). Paylaşım bağlantılarında oynandı bilgisi,
+  tutar, kazanç ve limit yer almaz.
+
 ## Yönetim paneli
 
 Adres: http://localhost:3002/admin. Yalnızca `users.is_admin` hesapları girer; tüm `/api/admin` uçları bunu sunucuda denetler.
@@ -154,6 +176,7 @@ Gerçek veritabanında aydınlatma metni ya da sözleşme yayındaysa hesap aça
 onları da test veritabanında çalıştırın.
 `tests/test_optimizer.py` içindeki boş havuz testi havuzu silip yeniden ürettiği için yalnızca adı `_test` ile biten veritabanında çalışır.
 Artı top dağıtımının testleri ön yüzdedir (backend gerekmez): `cd frontend`, `$env:CI = "true"; yarn test src/lib/bonus.test.js`.
+`tests/test_plays.py` ve `tests/test_play_guard.py` harcama, limit ve mola kurallarını dener; kendi geçici hesaplarını kullanır.
 Yalnızca belirli dosyaları çalıştırmak için: `... -m pytest tests/test_coupons.py tests/test_draws.py -q`
 
 ## Veri

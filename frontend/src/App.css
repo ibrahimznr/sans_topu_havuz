@@ -124,7 +124,7 @@ html.light .btn-ghost:hover:not(:disabled) { border-color: #f59e0b; color: #9240
 html.light .btn-danger { background: rgba(239, 68, 68, 0.08); color: #b91c1c; border-color: rgba(239, 68, 68, 0.4); }
 html.light .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.15); }
 html.light .field { background: #ffffff; border-color: #cbd5e1; color: #0f172a; }
-html.light select.field { background-image: linear-gradient(45deg, transparent 50%, #64748b 50%), linear-gradient(135deg, #64748b 50%, transparent 50%); }
+html.light select.field { background-image: linear-gradient(45deg, transparent 50%, #64748b 50%), linear-gradient(135deg, #64748b 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 html.light .ball-main { box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.35) inset, 0 3px 8px -3px rgba(37, 99, 235, 0.5); }
 html.light .ball-bonus { box-shadow: 0 0 0 1px rgba(253, 164, 175, 0.35) inset, 0 3px 8px -3px rgba(225, 29, 72, 0.5); }
 html.light .pick { background: #ffffff; border-color: #cbd5e1; color: #334155; }

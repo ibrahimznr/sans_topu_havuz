@@ -2,11 +2,14 @@ import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { idApi } from "@/lib/api";
 import { Label } from "@/components/Panel";
+import { useCoupon } from "@/context/CouponContext";
+import { BlockNotice } from "@/components/plays/GuardNotice";
 import IdForm from "@/components/idgen/IdForm";
 import IdResult from "@/components/idgen/IdResult";
 import BatchHistory from "@/components/idgen/BatchHistory";
 
 const IdGeneratorPage = () => {
+  const { guard } = useCoupon();
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -67,8 +70,9 @@ const IdGeneratorPage = () => {
           [Min, Max] aralığında N adet benzersiz tam sayı üretin. İsterseniz aritmetik, geometrik veya harmonik ortalamayı hedef değere sabitleyin.
         </p>
       </section>
+      <BlockNotice kind="ids" />
       <div className="grid lg:grid-cols-[1.5fr_1fr] gap-6 items-start">
-        <IdForm onSubmit={generate} loading={loading} />
+        <IdForm onSubmit={generate} loading={loading} blocked={!!guard?.ids_block} />
         <BatchHistory items={history} activeId={result?.id} onOpen={open} onDelete={remove} />
       </div>
       {result && <IdResult result={result} />}

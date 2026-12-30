@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarPlus, ListChecks, Loader2, Pencil, Save, Ticket, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, Label } from "@/components/Panel";
+import { BlockNotice } from "@/components/plays/GuardNotice";
+import { useCoupon } from "@/context/CouponContext";
 import { AuthForm } from "@/components/coupon/CouponDock";
 import { confirmAction } from "@/components/ConfirmBar";
 import ExcelImport from "@/components/iddaa/ExcelImport";
@@ -64,6 +66,7 @@ const MatchCard = ({ m, picked, onPick, onEdit, onDelete }) => {
 };
 
 const IddaaPage = ({ onResults }) => {
+  const { guard } = useCoupon();
   const { user, authReady, matches, coupons, loading, send } = useIddaa();
   const [picks, setPicks] = useState(readPicks);
   const [editing, setEditing] = useState(null);
@@ -130,6 +133,7 @@ const IddaaPage = ({ onResults }) => {
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 space-y-6" data-testid="iddaa-page">
       <PageTitle title="Maçlar &" accent="Tahminler" desc="Maçları resmî kodları ve oranlarıyla girin, tahminlerinizi seçip kupon oluşturun, kuponu bağlantı ya da görsel olarak paylaşın." />
 
+      <BlockNotice />
       {authReady && !user && (
         <div ref={authRef}>
           <Panel testId="iddaa-auth" title="Kaydetmek için giriş yapın" desc="Maç kaydetme ve kupon oluşturma kayıtlı kullanıcılara açıktır. Formu şimdi doldurabilirsiniz; giriş yapınca yazdıklarınız kaybolmaz." icon={Save}>
@@ -182,7 +186,7 @@ const IddaaPage = ({ onResults }) => {
                   <input data-testid="iddaa-coupon-name" className="field w-full" aria-label="Kupon adı" placeholder="Kupon adı (isteğe bağlı)" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
                   <input data-testid="iddaa-coupon-stake" className="field w-full" aria-label="Tutar" placeholder="Tutar, TL (isteğe bağlı)" inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value)} />
                   {amount > 0 && <p className="text-sm text-slate-400">Olası kazanç: <b className="font-mono text-slate-100">{fmtMoney(total * amount)}</b></p>}
-                  <button type="submit" data-testid="iddaa-coupon-create" disabled={saving} className="btn btn-primary w-full justify-center">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ticket className="h-4 w-4" />}Kupon Oluştur</button>
+                  <button type="submit" data-testid="iddaa-coupon-create" disabled={saving || !!guard?.create_block} className="btn btn-primary w-full justify-center">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ticket className="h-4 w-4" />}Kupon Oluştur</button>
                 </form>
               ) : <p data-testid="iddaa-builder-empty" className="text-sm text-slate-500">Maç listesinden oranlara dokunarak tahminlerinizi seçin.</p>}
             </Panel>

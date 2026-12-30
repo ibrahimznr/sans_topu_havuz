@@ -3,7 +3,8 @@ import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { errorText, playApi } from "@/lib/api";
 import { moneyInput, parseMoney } from "@/lib/money";
-import { PLAY_GAMES, todayTR } from "@/lib/plays";
+import { useCoupon } from "@/context/CouponContext";
+import { FILLS_TEXT, PLAY_GAMES, fillsLimit, todayTR } from "@/lib/plays";
 
 const Field = ({ label, children }) => <label className="block min-w-0"><span className="block text-xs font-semibold text-slate-400 mb-1.5">{label}</span>{children}</label>;
 
@@ -14,6 +15,8 @@ const RecordForm = ({ record, onDone, onCancel }) => {
     game: record?.game || "kazikazan", game_name: record?.game === "diger" ? record.game_label : "", name: record?.name || "",
     date: record?.date || todayTR(), column_count: record?.column_count ?? "", paid: moneyInput(record?.paid), won: record?.auto ? "" : moneyInput(record?.won),
   }));
+  const { guard } = useCoupon();
+  const extra = (parseMoney(f.paid) || 0) - (record && record.date.slice(0, 7) === guard?.month ? record.paid : 0);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -49,6 +52,7 @@ const RecordForm = ({ record, onDone, onCancel }) => {
       </div>
       {manual && <p className="text-xs text-slate-500">Kazanç yoksa 0 yazın. Boş bırakırsanız kayıt “kazanç girilmedi” olarak bekler.</p>}
       {record?.auto && <p className="text-xs text-slate-500">Kazanç, kayıtlı Şans Topu çekilişinden hesaplanır.</p>}
+      {fillsLimit(guard, f.date, extra) && <p className="text-xs text-amber-300">{FILLS_TEXT}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onCancel} className="btn btn-ghost">Vazgeç</button>
         <button type="submit" data-testid="record-save" disabled={busy} className="btn btn-primary">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Kaydet</button>

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pymongo.errors import DuplicateKeyError
 
 import plays as pl
+from play_guard import BREAKS, PlayGuard, level_of, notices
 from prize_odds import TOTAL_FIVES, three_plus_count
 from site_common import get_settings
 
@@ -101,6 +102,21 @@ class CouponPlayEdit(Strict):
     _amounts = field_validator("paid", "won")(check_amount)
 
 
+class LimitIn(Strict):
+    limit: Optional[float]  # None: limiti kaldır
+
+    @field_validator("limit")
+    @classmethod
+    def check(cls, v):
+        if v is not None and not 1 <= v <= MAX_AMOUNT:
+            raise ValueError("Limit en az 1 TL olmalıdır.")
+        return check_amount(v)
+
+
+class BreakIn(Strict):
+    kind: Literal["week", "month", "quarter"]
+
+
 class FivesIn(Strict):
     fives: List[List[int]] = Field(min_length=1, max_length=MAX_BATCH * 20)
 
@@ -151,18 +167,40 @@ def workbook_bytes(wb: Workbook) -> io.BytesIO:
     return out
 
 
-def make_plays_router(db, current_user: Callable) -> APIRouter:
+def make_plays_router(db, current_user: Callable, guard: PlayGuard) -> APIRouter:
     col, coupons = db.plays, db.coupons
     router = APIRouter(prefix="/api/plays")
 
-    async def resolve(docs: List[dict]) -> List[dict]:
-        """Kayıtları kendi tarihlerinin çekilişiyle sonuçlandırır (aynı tarihte birden çok kayıt varsa son girilen çekiliş)."""
+    async def with_draws(docs: List[dict]) -> List[tuple]:
+        """(kayıt, çekilişi, sonuçlanmış hali); aynı tarihte birden çok çekiliş varsa son girilen geçerlidir."""
         days = list({d["date"] for d in docs if pl.is_auto(d)})
         draws = {}
         if days:
             async for x in db.draws.find({"draw_date": {"$in": days}}, {"_id": 0}).sort("created_at", 1):
                 draws[x["draw_date"]] = x
-        return [pl.public_play(d, draws.get(d["date"])) for d in docs]
+        pairs = [(d, draws.get(d["date"]) if pl.is_auto(d) else None) for d in docs]
+        return [(d, x, pl.public_play(d, x)) for d, x in pairs]
+
+    async def resolve(docs: List[dict]) -> List[dict]:
+        return [p for _, _, p in await with_draws(docs)]
+
+    async def status_of(user_id: str) -> dict:
+        s = await guard.state(user_id)
+        since = pl.shift_month(s["month"], -3)
+        docs = await col.find({"user_id": user_id}, {"_id": 0}).sort("date", -1).to_list(MAX_PLAYS)
+        # Uyarılar için son aylar yeterli; ilk kaydın eski olduğunu bilmek için en eski kayıt da eklenir
+        recent = [d for d in docs if d["date"] >= since] + [d for d in docs[-1:] if d["date"] < since]
+        limit_k, pending = s["limit_k"], s["pending"]
+        return {
+            "limit": None if limit_k is None else pl.tl(limit_k), "spent": pl.tl(s["spent_k"]), "month": s["month"],
+            "percent": None if limit_k is None else round(100 * s["spent_k"] / limit_k, 1),
+            "level": level_of(s["spent_k"], limit_k), "locked": bool(s["locked_month"]),
+            "includes_deleted": bool(s["carry"]),
+            "pending": pending and {"limit": None if pending["limit_k"] is None else pl.tl(pending["limit_k"]), "at": pending["at"]},
+            "break": s["break_until"] and {"until": s["break_until"], "label": BREAKS[s["break_kind"]]},
+            "create_block": guard.create_block(s), "ids_block": guard.ids_block(s),
+            "notices": notices(await with_draws(recent), pl.now_utc()),
+        }
 
     async def load(user_id: str, flt: Optional[dict] = None) -> List[dict]:
         docs = await col.find({**(flt or {}), "user_id": user_id}, {"_id": 0}) \
@@ -215,6 +253,54 @@ def make_plays_router(db, current_user: Callable) -> APIRouter:
         return StreamingResponse(await asyncio.to_thread(build), media_type=XLSX_MIME,
                                  headers={"Content-Disposition": "attachment; filename=harcama_gunlugum.xlsx"})
 
+    @router.get("/export-all")
+    async def export_all(u: dict = Depends(current_user)):
+        """Kullanıcının bütün harcama verisi: kayıtlar, oynanan kolonlar, limit ve mola ayarı."""
+        docs = await col.find({"user_id": u["id"]}, {"_id": 0}).sort([("date", -1), ("created_at", -1)]).to_list(MAX_PLAYS)
+        rows, s = await resolve(docs), await guard.state(u["id"])
+
+        def build():
+            wb = Workbook()
+            wb.remove(wb.active)
+            add_records_sheet(wb, rows)
+            ws = wb.create_sheet("Kolonlar")
+            ws.append(["Tarih", "Oyun", "Kupon", "Kolon", "Sayılar", "Artı top"])
+            for d in docs:
+                for n, c in enumerate(d.get("columns") or [], 1):
+                    append_text_safe(ws, [d["date"], pl.GAME_LABELS[d["game"]], d["name"], n,
+                                          ", ".join(map(str, c["main_numbers"])), c.get("bonus_number")])
+            ws = wb.create_sheet("Limit ve mola")
+            pending = s["pending"]
+            for row in (["Aylık limit (TL)", "Yok" if s["limit_k"] is None else pl.tl(s["limit_k"])],
+                        ["Bekleyen limit (TL)", "Yok" if not pending else "Kaldırma" if pending["limit_k"] is None else pl.tl(pending["limit_k"])],
+                        ["Bekleyen değişikliğin tarihi", pending["at"] if pending else ""],
+                        ["Bu ay limite sayılan harcama (TL)", pl.tl(s["spent_k"])],
+                        ["Mola bitişi", s["break_until"] or "Yok"]):
+                append_text_safe(ws, row)
+            return workbook_bytes(wb)
+        return StreamingResponse(await asyncio.to_thread(build), media_type=XLSX_MIME,
+                                 headers={"Content-Disposition": "attachment; filename=harcama_verilerim.xlsx"})
+
+    # ---- Limit ve mola ----
+    @router.get("/status")
+    async def get_status(u: dict = Depends(current_user)):
+        return await status_of(u["id"])
+
+    @router.put("/limit")
+    async def set_limit(body: LimitIn, u: dict = Depends(current_user)):
+        await guard.set_limit(u["id"], body.limit)
+        return await status_of(u["id"])
+
+    @router.delete("/limit/pending")
+    async def cancel_limit_change(u: dict = Depends(current_user)):
+        await guard.cancel_pending(u["id"])
+        return await status_of(u["id"])
+
+    @router.post("/break")
+    async def start_break(body: BreakIn, u: dict = Depends(current_user)):
+        await guard.start_break(u["id"], body.kind)
+        return await status_of(u["id"])
+
     @router.post("/three-plus")
     def three_plus(body: FivesIn, u: dict = Depends(current_user)):
         """Grup karnesi: gruptaki bütün kolonların birlikte 3+ ana sayı ihtimali."""
@@ -262,6 +348,7 @@ def make_plays_router(db, current_user: Callable) -> APIRouter:
             if isinstance(e, DuplicateKeyError):
                 raise HTTPException(409, "Bu kupon için zaten harcama kaydı var.")
             raise
+        await guard.state(u["id"])
         return await resolve(docs)
 
     # ---- Elle kayıt ----
@@ -272,6 +359,7 @@ def make_plays_router(db, current_user: Callable) -> APIRouter:
         d = {"id": str(uuid.uuid4()), "user_id": u["id"], "kind": "manual", **body.model_dump(),
              "won_at": now if body.won is not None else None, "created_at": now, "updated_at": now}
         await col.insert_one(dict(d))
+        await guard.state(u["id"])
         return (await resolve([d]))[0]
 
     @router.put("/{play_id}")
@@ -287,20 +375,34 @@ def make_plays_router(db, current_user: Callable) -> APIRouter:
         upd = {**new.model_dump(), "updated_at": pl.now_utc().isoformat()}
         if new.won != d.get("won"):
             upd["won_at"] = upd["updated_at"] if new.won is not None else None
+        await guard.state(u["id"])  # limit dolduysa kilit, tutar düşürülmeden önce yazılır
         res = await col.find_one_and_update({"id": play_id, "user_id": u["id"]}, {"$set": upd},
                                             projection={"_id": 0}, return_document=True)
         if not res:
             raise HTTPException(404, "Kayıt bulunamadı.")
+        await guard.state(u["id"])
         return (await resolve([res]))[0]
 
     async def unlock(user_id: str, coupon_ids: List[str]):
         if coupon_ids:
             await coupons.update_many({"id": {"$in": coupon_ids}, "user_id": user_id}, {"$set": {"status": "taslak"}})
 
+    @router.delete("")
+    async def delete_all(confirm: bool = False, u: dict = Depends(current_user)):
+        """Bütün harcama kayıtlarını siler. Limit, bekleyen artış, ay kilidi ve mola yerinde kalır."""
+        if not confirm:
+            raise HTTPException(400, "Silme işlemi onaylanmadı.")
+        await guard.keep_spent(u["id"])
+        ids = [d["coupon_id"] async for d in col.find({"user_id": u["id"], "kind": "coupon"}, {"_id": 0, "coupon_id": 1})]
+        res = await col.delete_many({"user_id": u["id"]})
+        await unlock(u["id"], ids)
+        return {"deleted": res.deleted_count}
+
     @router.delete("/{play_id}")
     async def delete_play(play_id: str, u: dict = Depends(current_user)):
         """Kaydı siler; kupon kaydıysa oynandı işareti kalkar ve kupon yeniden taslak olur."""
         d = await own(play_id, u["id"])
+        await guard.state(u["id"])
         await col.delete_one({"id": play_id, "user_id": u["id"]})
         await unlock(u["id"], [d["coupon_id"]] if d.get("coupon_id") else [])
         return {"deleted": True}

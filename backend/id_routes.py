@@ -2,9 +2,9 @@ import asyncio
 import io
 import uuid
 from datetime import datetime, timezone
-from typing import List, Literal, Optional
+from typing import Callable, List, Literal, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from pydantic import BaseModel, Field
@@ -54,12 +54,13 @@ def validate(req: IdGenerateRequest):
         raise HTTPException(400, "Geometrik ve harmonik ortalama için Min değeri en az 1 olmalıdır.")
 
 
-def make_router(db) -> APIRouter:
+def make_router(db, optional_user: Callable, guard) -> APIRouter:
     router = APIRouter(prefix="/api/id-generator")
     col = db.id_batches
 
     @router.post("/generate", response_model=BatchFull)
-    async def generate_ids(req: IdGenerateRequest):
+    async def generate_ids(req: IdGenerateRequest, u: Optional[dict] = Depends(optional_user)):
+        await guard.check_ids(u)
         validate(req)
         try:
             ids = await asyncio.to_thread(

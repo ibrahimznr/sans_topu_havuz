@@ -146,7 +146,7 @@ class ResultExportIn(CouponIn):
     draw_id: Optional[str] = Field(default=None, max_length=64)
 
 
-def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable) -> APIRouter:
+def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable, optional_user: Callable, guard) -> APIRouter:
     """pool: bellekteki Şans Topu havuzu (yalnızca okunur), decode: havuz anahtarı → (ana sayılar, artı top)"""
     col = db.coupons
     router = APIRouter(prefix="/api/coupons")
@@ -212,8 +212,9 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
                 "candidates": len(columns), "p3": res["p3"]}
 
     @router.post("/optimize")
-    async def optimize_coupon(request: Request, body: OptimizeIn):
+    async def optimize_coupon(request: Request, body: OptimizeIn, u: Optional[dict] = Depends(optional_user)):
         """Adaylardan ortak sayısı az, sayıları dengeli kullanan kolonları önerir."""
+        await guard.check_create(u)
         minute, ip = int(time.time() // 60), request.client.host if request.client else "-"
         if optimizing["minute"] != minute:
             optimizing.update(minute=minute, ips={})
@@ -240,8 +241,9 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
 
     @router.post("/scan")
     async def scan_file(request: Request, file: UploadFile = File(...), game: Game = Query("sanstopu"),
-                        rotate: int = Query(0, ge=0, le=270, multiple_of=90)):
+                        rotate: int = Query(0, ge=0, le=270, multiple_of=90), u: Optional[dict] = Depends(optional_user)):
         """Dosyadaki kolonları okur, hiçbir şey kaydetmez. Emin olunmayan satırlar ok=False döner."""
+        await guard.check_create(u)
         import coupon_scan  # yazı tanıma paketleri yalnızca kullanılınca yüklensin
         minute, ip = int(time.time() // 60), request.client.host if request.client else "-"
         if scans["minute"] != minute:
@@ -297,6 +299,7 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
 
     @router.post("")
     async def create_coupon(body: CouponIn, u: dict = Depends(current_user)):
+        await guard.check_create(u)
         if await col.count_documents({"user_id": u["id"]}) >= MAX_COUPONS:
             raise HTTPException(400, f"En fazla {MAX_COUPONS} taslak kupon saklanabilir. Eskileri silin.")
         now = datetime.now(timezone.utc).isoformat()
@@ -308,6 +311,7 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
     @router.post("/export")
     async def export_unsaved(body: CouponIn, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):
         """Henüz kaydedilmemiş açık kuponu dışa aktarır; hiçbir şey saklanmaz."""
+        await guard.check_create(u)
         return await export_response((body.name or "").strip() or default_name(), body.column_docs(), format,
                                      game=body.game)
 
@@ -347,6 +351,9 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
 
     @router.put("/{coupon_id}")
     async def update_coupon(coupon_id: str, body: CouponIn, u: dict = Depends(current_user)):
+        old = await col.find_one({"id": coupon_id, "user_id": u["id"]}, {"_id": 0, "game": 1, "columns": 1})
+        if old and (game_of(old), old["columns"]) != (body.game, body.column_docs()):
+            await guard.check_create(u)  # eski taslağın kolonlarını değiştirmek de yeni kupon demektir; ad değişebilir
         upd = {"game": body.game, "columns": body.column_docs(), "updated_at": datetime.now(timezone.utc).isoformat()}
         if (body.name or "").strip():
             upd["name"] = body.name.strip()

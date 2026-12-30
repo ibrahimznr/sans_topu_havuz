@@ -4,12 +4,12 @@ import { useCoupon } from "@/context/CouponContext";
 import { useSite } from "@/context/SiteContext";
 import { gameOf } from "@/lib/games";
 import { money, moneyInput, parseMoney } from "@/lib/money";
-import { todayTR } from "@/lib/plays";
+import { FILLS_TEXT, fillsLimit, todayTR } from "@/lib/plays";
 import { CouponReport } from "@/components/coupon/BonusPanel";
 
 // Kayıtlı taslakları "oynandı" yapar: harcama yazılır, kolonlar kilitlenir
 const PlayPanel = ({ coupons, onClose }) => {
-  const { markPlayed } = useCoupon();
+  const { markPlayed, guard } = useCoupon();
   const { settings } = useSite();
   const game = gameOf(coupons[0].game);
   const price = game.id === "sanstopu" ? settings.sanstopu_column_price ?? 15 : null;
@@ -65,6 +65,7 @@ const PlayPanel = ({ coupons, onClose }) => {
       </div>
       <div className="border-t border-slate-800 p-3 bg-slate-950/60 space-y-2">
         <p className="flex justify-between text-sm text-slate-300"><span>Toplam</span><b data-testid="play-total" className="text-slate-50">{total == null ? "Tutarı girin" : money(total)}</b></p>
+        {fillsLimit(guard, date, total) && <p data-testid="play-fills" className="text-xs text-amber-300">{FILLS_TEXT}</p>}
         <button type="submit" data-testid="play-submit" disabled={busy || bad || !date} className="btn btn-primary w-full justify-center">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Oynandı Olarak İşaretle</button>
       </div>
     </form>

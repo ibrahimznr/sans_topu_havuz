@@ -8,6 +8,8 @@ import { Label, Panel } from "@/components/Panel";
 import { money } from "@/lib/money";
 import { MONTHS, monthLabel, pendingText, todayTR } from "@/lib/plays";
 import MonthChart from "@/components/plays/MonthChart";
+import LimitPanels from "@/components/plays/LimitPanels";
+import { SpendingNotices, SupportNote } from "@/components/plays/GuardNotice";
 import RecordList from "@/components/plays/RecordList";
 
 const Small = ({ label, value, testId }) => (
@@ -43,6 +45,7 @@ const PlayLogPage = () => {
         <Panel testId="plays-login" title="Giriş yapın" icon={UserRound}><div className="max-w-sm"><AuthForm purpose="Harcama günlüğünüzü tutmak için" /></div></Panel>
       ) : !c ? <Loader2 className="h-6 w-6 animate-spin text-amber-400" /> : (
         <>
+          <SpendingNotices />
           <Panel testId="plays-month">
             <div className="flex gap-3 mb-6">
               <select aria-label="Ay" data-testid="plays-month-select" className="field min-w-0" value={month} onChange={(e) => setMonth(Number(e.target.value))}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
@@ -82,8 +85,10 @@ const PlayLogPage = () => {
             </div>
           </div>
           <RecordList year={year} month={month} version={playsVersion} onChanged={playsChanged} />
+          <LimitPanels />
         </>
       )}
+      <SupportNote />
     </main>
   );
 };

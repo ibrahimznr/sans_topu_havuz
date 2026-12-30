@@ -13,7 +13,8 @@ import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import { fmtOdd, fmtWhen, useIddaa } from "@/lib/iddaa";
 import { fmt, playApi } from "@/lib/api";
 import { money } from "@/lib/money";
-import { pendingText } from "@/lib/plays";
+import { SpendingNotices } from "@/components/plays/GuardNotice";
+import { levelText, pendingText } from "@/lib/plays";
 
 const FAILED = Symbol("failed");
 const today = () => new Date().toLocaleDateString("sv-SE"); // yerel YYYY-AA-GG
@@ -135,7 +136,7 @@ const IddaaCard = ({ onTab }) => {
 };
 
 const NetCard = ({ onTab }) => {
-  const { user, authReady, playsVersion } = useCoupon();
+  const { user, authReady, playsVersion, guard } = useCoupon();
   const [data, setData] = useState(null);
   useEffect(() => {
     if (!user) { setData(null); return undefined; }
@@ -153,6 +154,7 @@ const NetCard = ({ onTab }) => {
               <p data-testid="dash-net-value" className="font-display text-3xl sm:text-4xl font-black text-slate-50 tabular-nums break-words">{money(data.net)}</p>
               <p className="mt-1.5 text-sm text-slate-400">Harcanan {money(data.spent)} · Kazanılan {waiting && !data.won ? "belli değil" : money(data.won)}</p>
               {waiting && <p className="mt-1.5 text-xs text-amber-300">{waiting}</p>}
+              {levelText(guard) && <p data-testid="dash-limit" className="mt-1.5 text-xs text-slate-300">{levelText(guard)}</p>}
             </div>
           )}
     </Panel>
@@ -194,6 +196,7 @@ const DashboardPage = ({ onTab }) => {
     <Stories stories={stories} onTab={onTab} />
     <Banners banners={banners} onTab={onTab} />
     <Campaigns campaigns={campaigns} onTab={onTab} />
+    <SpendingNotices />
     <NetCard onTab={onTab} />
     <IddaaCard onTab={onTab} />
     <div className="grid lg:grid-cols-2 gap-6 items-start">

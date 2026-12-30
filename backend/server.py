@@ -18,6 +18,7 @@ from backtest_routes import make_backtest_router
 from auth_routes import make_auth, secret_key
 from coupons_routes import make_coupons_router
 from iddaa_routes import make_iddaa_router
+from play_guard import PlayGuard, make_optional
 from plays_routes import ensure_play_indexes, make_plays_router
 from admin_routes import make_admin_router
 from site_routes import ensure_site_indexes, make_site_router
@@ -308,14 +309,15 @@ async def bulk_lookup_excel(req: BulkLookupRequest):
 
 
 app.include_router(api)
-app.include_router(make_router(db))
+auth_router, current_user = make_auth(db)
+guard, optional_user = PlayGuard(db), make_optional(current_user)  # aylık limit ve mola kuralları
+app.include_router(make_router(db, optional_user, guard))
 app.include_router(make_draws_router(db, STATE, mask_of, decode))
 app.include_router(make_backtest_router(db))
-auth_router, current_user = make_auth(db)
 app.include_router(auth_router)
-app.include_router(make_coupons_router(db, current_user, STATE, decode))
-app.include_router(make_iddaa_router(db, current_user))
-app.include_router(make_plays_router(db, current_user))
+app.include_router(make_coupons_router(db, current_user, STATE, decode, optional_user, guard))
+app.include_router(make_iddaa_router(db, current_user, guard))
+app.include_router(make_plays_router(db, current_user, guard))
 app.include_router(make_site_router(db, current_user))
 app.include_router(make_admin_router(db, current_user))
 superloto_router = make_superloto_router(db)

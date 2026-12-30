@@ -219,7 +219,7 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def make_iddaa_router(db, current_user: Callable) -> APIRouter:
+def make_iddaa_router(db, current_user: Callable, guard) -> APIRouter:
     matches, coupons = db.iddaa_matches, db.iddaa_coupons
     router = APIRouter(prefix="/api/iddaa")
 
@@ -283,8 +283,8 @@ def make_iddaa_router(db, current_user: Callable) -> APIRouter:
                 row["match_id"] = s["match_id"]
             rows.append(row)
         rows.sort(key=lambda r: (r["match_date"] or "", r["match_time"] or "", r["code"] or ""))
-        out = {"name": c["name"], "stake": c.get("stake"), "created_at": c["created_at"], "selections": rows,
-               **summarize(rows, c.get("stake"))}
+        stake = None if shared else c.get("stake")  # paylaşımda yatırılan tutar ve kazanç görünmez
+        out = {"name": c["name"], "stake": stake, "created_at": c["created_at"], "selections": rows, **summarize(rows, stake)}
         # Bağlantıyı açan herkes görür: sahibi, kupon/maç id'si vb. yalnızca sahibine döner
         if not shared:
             out.update(id=c["id"], share_token=c.get("share_token"))
@@ -293,8 +293,8 @@ def make_iddaa_router(db, current_user: Callable) -> APIRouter:
     async def one_view(c: dict, shared: bool = False) -> dict:
         return coupon_view(c, await matches_of(c["user_id"], [c]), shared)
 
-    async def export(c: dict, fmt: str, result: bool) -> Response:
-        view = await one_view(c)
+    async def export(c: dict, fmt: str, result: bool, shared: bool = False) -> Response:
+        view = await one_view(c, shared)
         if result and not view["settled"]:
             raise HTTPException(400, "Bu kupondaki maçların sonucu henüz girilmedi.")
         data = await asyncio.to_thread(render_iddaa, view, fmt, result)
@@ -315,7 +315,7 @@ def make_iddaa_router(db, current_user: Callable) -> APIRouter:
 
     @router.get("/shared/{token}/export")
     async def export_shared(token: str, format: ExportFormat = Query("pdf"), result: bool = False):
-        return await export(await find_shared(token), format, result)
+        return await export(await find_shared(token), format, result, shared=True)
 
     # ---- Maçlar ----
     @router.get("/matches")
@@ -414,6 +414,7 @@ def make_iddaa_router(db, current_user: Callable) -> APIRouter:
 
     @router.post("/coupons")
     async def create_coupon(body: IddaaCouponIn, u: dict = Depends(current_user)):
+        await guard.check_create(u)
         if await coupons.count_documents({"user_id": u["id"]}) >= MAX_COUPONS:
             raise HTTPException(400, f"En fazla {MAX_COUPONS} kupon saklanabilir. Eskileri silin.")
         by_id = await matches_of(u["id"], [{"selections": [s.model_dump() for s in body.selections]}])

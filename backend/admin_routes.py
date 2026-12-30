@@ -25,7 +25,7 @@ MAX_PIXELS = 40_000_000
 PLACEHOLDER = "[DOLDURULACAK"
 Theme = Literal["amber", "blue", "emerald", "rose", "violet", "slate"]
 # Kullanıcı silinince birlikte silinen, kullanıcıya ait kayıtlar
-USER_DATA = ("coupons", "plays", "iddaa_matches", "iddaa_coupons", "campaign_joins", "user_consents")
+USER_DATA = ("coupons", "plays", "play_limits", "iddaa_matches", "iddaa_coupons", "campaign_joins", "user_consents")
 
 
 class Strict(BaseModel):

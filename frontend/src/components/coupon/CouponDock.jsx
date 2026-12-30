@@ -16,6 +16,7 @@ import { legalUrl } from "@/lib/site";
 import { confirmAction } from "@/components/ConfirmBar";
 import { fmtDay } from "@/components/coupon/ResultTab";
 import { money } from "@/lib/money";
+import { BlockNotice } from "@/components/plays/GuardNotice";
 
 const fmtDate = (iso) => new Date(iso).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -101,8 +102,9 @@ const GameBar = () => {
 };
 
 const DraftTab = ({ onNeedAuth, onImport, onOptimize }) => {
-  const { user, draft, removeColumn, setName, newDraft, saveDraft, saving, game: gameId } = useCoupon();
+  const { user, draft, removeColumn, setName, newDraft, saveDraft, saving, guard, game: gameId } = useCoupon();
   const game = gameOf(gameId);
+  const blocked = !!guard?.create_block;
   const n = draft.columns.length;
   const [picking, setPicking] = useState(null); // artı topu seçilen kolon
 
@@ -122,7 +124,8 @@ const DraftTab = ({ onNeedAuth, onImport, onOptimize }) => {
         {draft.id && (
           <p className="text-[11px] text-center text-slate-500">Kayıtlı taslak düzenleniyor · <span className="text-slate-300">{draft.name}</span></p>
         )}
-        {!!game.bonusMax && <button type="button" data-testid="coupon-optimize-open" onClick={onOptimize} className="btn btn-ghost w-full justify-center text-sm"><WandSparkles className="h-4 w-4 text-amber-400" /> Optimize Kupon Oluştur</button>}
+        <BlockNotice />
+        {!!game.bonusMax && <button type="button" data-testid="coupon-optimize-open" disabled={blocked} onClick={onOptimize} className="btn btn-ghost w-full justify-center text-sm"><WandSparkles className="h-4 w-4 text-amber-400" /> Optimize Kupon Oluştur</button>}
         {!!game.bonusMax && <BonusControls />}
         {!!game.bonusMax && n > 0 && <CouponReport columns={draft.columns} />}
         {n === 0 ? (
@@ -130,7 +133,7 @@ const DraftTab = ({ onNeedAuth, onImport, onOptimize }) => {
             {game.label} kuponunuz boş. {game.id === "superloto"
               ? <><b className="text-slate-100">Süper Loto</b> sayfasında örnek ya da filtre sonucundan kolon seçip</>
               : <><b className="text-slate-100">Toplu ID Sorgu</b> ya da <b className="text-slate-100">Şans Topu</b> sayfasında kolonları seçip</>} <b className="text-amber-300">Kupona Ekle</b>'ye basın.
-            <button type="button" data-testid="coupon-import-empty" onClick={onImport} className="btn btn-ghost mt-3 w-full justify-center"><ScanLine className="h-4 w-4" /> Dosyadan ya da fotoğraftan aktar</button>
+            <button type="button" data-testid="coupon-import-empty" disabled={blocked} onClick={onImport} className="btn btn-ghost mt-3 w-full justify-center"><ScanLine className="h-4 w-4" /> Dosyadan ya da fotoğraftan aktar</button>
           </div>
         ) : draft.columns.map((c, i) => (
           <div key={columnKey(c)} data-testid={`coupon-column-${i}`} className="coupon-bubble coupon-bubble-out">
@@ -159,13 +162,13 @@ const DraftTab = ({ onNeedAuth, onImport, onOptimize }) => {
         <div className="flex gap-2">
           <input data-testid="coupon-name-input" value={draft.name} onChange={(e) => setName(e.target.value)} maxLength={80}
             placeholder="Kupon adı (isteğe bağlı)" className="field flex-1 min-w-0 text-sm" />
-          <button data-testid="coupon-save-button" onClick={save} disabled={!n || saving} className="btn btn-primary shrink-0" title={user ? "" : "Kaydetmek için giriş yapın"}>
+          <button data-testid="coupon-save-button" onClick={save} disabled={!n || saving || (blocked && !draft.id)} className="btn btn-primary shrink-0" title={user ? "" : "Kaydetmek için giriş yapın"}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {draft.id ? "Güncelle" : "Kaydet"}
           </button>
         </div>
         <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-          <button type="button" data-testid="coupon-import-open" onClick={onImport} title="PDF, PNG, JPG ya da fotoğraftan kupon aktar"
-            className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-700 bg-slate-900/70 font-semibold text-slate-300 hover:border-amber-500 hover:text-amber-300"><ScanLine className="h-3.5 w-3.5" /> İçe aktar</button>
+          <button type="button" data-testid="coupon-import-open" disabled={blocked} onClick={onImport} title="PDF, PNG, JPG ya da fotoğraftan kupon aktar"
+            className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-700 bg-slate-900/70 font-semibold text-slate-300 hover:border-amber-500 hover:text-amber-300 disabled:opacity-40"><ScanLine className="h-3.5 w-3.5" /> İçe aktar</button>
           <span className="ml-auto">Dışa aktar</span>
           <ExportButtons disabled={!n} onNeedAuth={onNeedAuth} testId="coupon-export" />
         </div>
