@@ -90,7 +90,7 @@ def notices(items: List[tuple], now: datetime) -> List[dict]:
     for d, draw, p in items:
         if p["net"] is None or p["net"] >= 0:
             continue
-        known = datetime.fromisoformat(draw["created_at"] if draw else d.get("won_at") or d["created_at"])
+        known = datetime.fromisoformat(draw["created_at"] if draw and not pl.is_override(d) else d.get("won_at") or d["created_at"])
         # Eski bir kaydın bugün girilmesi yeni bir kayıp değildir
         if pl.today_tr(known) - datetime.fromisoformat(d["date"]).date() <= timedelta(days=3):
             losses.append((known, d["date"], d["created_at"]))

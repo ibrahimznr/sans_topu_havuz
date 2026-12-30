@@ -192,9 +192,27 @@ def test_manual_records_edit_filter_delete(mongo, day):
     s = month(u, day)
     assert s["current"]["spent"] == 320 and {g["game"] for g in s["games"]} == {"Kazı Kazan", "Milli Piyango", "At yarışı"}
     assert requests.delete(f"{PLAYS}/{won['id']}", headers=u["h"]).status_code == 200 and len(records(u)) == 2
-    c = draft(u)
-    p = play(u, [c["id"]], day).json()[0]
-    assert requests.put(f"{PLAYS}/{p['id']}", headers=u["h"], json={"date": day, "paid": 10, "won": 999}).status_code == 400
+
+
+def test_coupon_win_can_be_typed_by_hand(mongo, day):
+    """Elle yazılan kazanç otomatik hesabın yerine geçer, fark nete yansır; boşaltılınca otomatik hesap döner."""
+    u = new_user(mongo)
+    p = play(u, [draft(u, PLAYED[3])["id"]], day).json()[0]
+    edit = lambda **k: requests.put(f"{PLAYS}/{p['id']}", headers=u["h"], json={"date": day, "paid": 150, **k})  # noqa: E731
+    r = edit(won=70.95).json()  # çekiliş henüz kayıtlı değilken
+    assert (r["state"], r["won"], r["net"], r["won_override"]) == ("kesin", 70.95, -79.05, True)
+    save_draw(day)              # ikramiye tutarı girilmemiş çekiliş kaydı bozmaz
+    cur = month(u, day)["current"]
+    assert (cur["spent"], cur["won"], cur["net"], cur["pending"]) == (150, 70.95, -79.05, 0)
+    save_draw(day, prizes=PRIZES)  # otomatik tutar elle girilenin üstüne eklenmez
+    assert edit(won=200).json()["net"] == 50 and month(u, day)["current"]["won"] == 200
+    assert records(u)[0]["auto_won"] == 70.95
+    assert edit(won=0).json()["net"] == -150 and month(u, day)["current"]["pending"] == 0
+    r = edit(won=None).json()
+    assert (r["won"], r["net"], r["won_override"]) == (70.95, -79.05, False)
+    assert edit(won=-1).status_code == 422
+    b = new_user(mongo)
+    assert requests.put(f"{PLAYS}/{p['id']}", headers=b["h"], json={"date": day, "paid": 1, "won": 9}).status_code == 404
 
 
 def test_excel_export_and_formula_text(mongo, day):

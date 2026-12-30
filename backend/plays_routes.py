@@ -96,7 +96,7 @@ class ManualIn(Strict):
 class CouponPlayEdit(Strict):
     date: str
     paid: float
-    won: Optional[float] = None
+    won: Optional[float] = None  # Şans Topu'nda boş: kayıtlı çekilişten hesaplanır
 
     _date = field_validator("date")(check_day)
     _amounts = field_validator("paid", "won")(check_amount)
@@ -370,8 +370,6 @@ def make_plays_router(db, current_user: Callable, guard: PlayGuard) -> APIRouter
             new = model.model_validate(body)
         except ValueError as e:
             raise HTTPException(422, [{"msg": x["msg"], "loc": list(x["loc"])} for x in e.errors()])
-        if pl.is_auto(d) and new.won is not None:
-            raise HTTPException(400, "Şans Topu kuponunun kazancı kayıtlı çekilişten hesaplanır, elle girilmez.")
         upd = {**new.model_dump(), "updated_at": pl.now_utc().isoformat()}
         if new.won != d.get("won"):
             upd["won_at"] = upd["updated_at"] if new.won is not None else None

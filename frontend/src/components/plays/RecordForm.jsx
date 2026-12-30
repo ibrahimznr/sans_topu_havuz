@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { errorText, playApi } from "@/lib/api";
-import { moneyInput, parseMoney } from "@/lib/money";
+import { money, moneyInput, parseMoney } from "@/lib/money";
 import { useCoupon } from "@/context/CouponContext";
 import { FILLS_TEXT, PLAY_GAMES, fillsLimit, todayTR } from "@/lib/plays";
 
@@ -13,10 +13,14 @@ const RecordForm = ({ record, onDone, onCancel }) => {
   const manual = !record || record.kind === "manual";
   const [f, setF] = useState(() => ({
     game: record?.game || "kazikazan", game_name: record?.game === "diger" ? record.game_label : "", name: record?.name || "",
-    date: record?.date || todayTR(), column_count: record?.column_count ?? "", paid: moneyInput(record?.paid), won: record?.auto ? "" : moneyInput(record?.won),
+    date: record?.date || todayTR(), column_count: record?.column_count ?? "", paid: moneyInput(record?.paid), won: record?.auto && !record.won_override ? "" : moneyInput(record?.won),
   }));
   const { guard } = useCoupon();
   const extra = (parseMoney(f.paid) || 0) - (record && record.date.slice(0, 7) === guard?.month ? record.paid : 0);
+  // Boş bırakılan Şans Topu kazancı çekilişten gelir; biliniyorsa farkta o kullanılır
+  const paidNow = parseMoney(f.paid);
+  const wonNow = f.won.trim() ? parseMoney(f.won) : record?.auto && f.date === record.date ? record.auto_won : null;
+  const net = [paidNow, wonNow].some((v) => v == null || Number.isNaN(v)) ? null : (Math.round(wonNow * 100) - Math.round(paidNow * 100)) / 100;
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -46,12 +50,13 @@ const RecordForm = ({ record, onDone, onCancel }) => {
         {manual && f.game === "diger" && <Field label="Oyunun adı"><input data-testid="record-game-name" required maxLength={40} className="field w-full" value={f.game_name} onChange={set("game_name")} /></Field>}
         <Field label="Tarih"><input data-testid="record-date" type="date" required className="field w-full" value={f.date} onChange={set("date")} /></Field>
         <Field label="Harcanan (TL)"><input data-testid="record-paid" inputMode="decimal" autoComplete="off" required={!manual} className="field w-full" value={f.paid} onChange={set("paid")} /></Field>
-        {!record?.auto && <Field label="Kazanılan (TL)"><input data-testid="record-won" inputMode="decimal" autoComplete="off" placeholder="Belli değilse boş bırakın" className="field w-full" value={f.won} onChange={set("won")} /></Field>}
+        <Field label="Kazanılan (TL)"><input data-testid="record-won" inputMode="decimal" autoComplete="off" placeholder={record?.auto ? "Boşsa çekilişten hesaplanır" : "Belli değilse boş bırakın"} className="field w-full" value={f.won} onChange={set("won")} /></Field>
         {manual && <Field label="Kolon ya da bilet adedi"><input data-testid="record-columns" type="number" min={1} max={10000} placeholder="İsteğe bağlı" className="field w-full" value={f.column_count} onChange={set("column_count")} /></Field>}
         {manual && <Field label="Not"><input data-testid="record-name" maxLength={80} placeholder="İsteğe bağlı" className="field w-full" value={f.name} onChange={set("name")} /></Field>}
       </div>
       {manual && <p className="text-xs text-slate-500">Kazanç yoksa 0 yazın. Boş bırakırsanız kayıt “kazanç girilmedi” olarak bekler.</p>}
-      {record?.auto && <p className="text-xs text-slate-500">Kazanç, kayıtlı Şans Topu çekilişinden hesaplanır.</p>}
+      {record?.auto && <p className="text-xs text-slate-500">Kazandığınız tutarı yazarsanız o geçerli olur, kazanç yoksa 0 yazın. Boş bırakırsanız kayıtlı çekilişten hesaplanır{record.auto_won != null ? ` (${money(record.auto_won)})` : ""}.</p>}
+      {net != null && <p data-testid="record-net" className="text-sm text-slate-300">Net: <b className="text-slate-50 tabular-nums">{money(net)}</b></p>}
       {fillsLimit(guard, f.date, extra) && <p className="text-xs text-amber-300">{FILLS_TEXT}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onCancel} className="btn btn-ghost">Vazgeç</button>

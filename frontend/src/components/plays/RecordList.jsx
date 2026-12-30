@@ -14,7 +14,8 @@ const Record = ({ r, onEdit, onDelete }) => (
     <div className="flex-1 min-w-0">
       <p className="text-sm font-semibold text-slate-100 break-words">{r.game_label}{r.name ? ` · ${r.name}` : ""}</p>
       <p className="text-xs text-slate-500 mt-0.5">{[fmtDay(r.date), r.column_count && `${r.column_count} kolon`, r.group_name].filter(Boolean).join(" · ")}</p>
-      {r.hits.length > 0 && <p className="text-xs text-slate-400 mt-1">{r.hits.map((h) => `${h.count} × ${tierLabel(h.tier)}: ${h.prize == null ? "ikramiye tutarı bekleniyor" : money(h.prize)}`).join(" · ")}</p>}
+      {r.hits.length > 0 && <p className="text-xs text-slate-400 mt-1">{r.hits.map((h) => r.won_override ? `${h.count} × ${tierLabel(h.tier)}` : `${h.count} × ${tierLabel(h.tier)}: ${h.prize == null ? "ikramiye tutarı bekleniyor" : money(h.prize)}`).join(" · ")}</p>}
+      {r.won_override && <p data-testid="record-override" className="text-xs text-slate-400 mt-1">{r.state_label}</p>}
       {r.state !== "kesin" && <p data-testid="record-state" className="text-xs text-amber-300 mt-1">{r.state_label}</p>}
     </div>
     <div className="flex items-center justify-between sm:justify-end gap-3">

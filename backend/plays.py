@@ -1,6 +1,6 @@
 """Harcama günlüğünün saf hesapları: Türkiye saati, çekiliş sonucu, aylık özet. Veritabanına dokunmaz.
 
-Kazanç hiçbir yerde toplanıp saklanmaz; her okumada kayıtlı çekilişten yeniden hesaplanır. Bu yüzden aynı çekiliş
+Şans Topu kuponunda kullanıcı kazancı elle yazdıysa o tutar geçerlidir. Yazmadıysa kazanç saklanmaz; her okumada kayıtlı çekilişten yeniden hesaplanır. Bu yüzden aynı çekiliş
 yeniden kaydedilse de kazanç iki kez sayılmaz, ikramiye tutarı sonradan girilince ya da düzeltilince kendiliğinden güncellenir.
 """
 from collections import Counter
@@ -59,6 +59,11 @@ def is_auto(play: dict) -> bool:
     return play["kind"] == "coupon" and play["game"] == "sanstopu"
 
 
+def is_override(play: dict) -> bool:
+    """Otomatik hesap yerine kullanıcının elle yazdığı kazanç geçerli."""
+    return is_auto(play) and play.get("won") is not None
+
+
 def settle(play: dict, draw: Optional[dict]) -> dict:
     """{state, won_k (bilinen kısım), hits: [{tier, count, prize}]}"""
     if not is_auto(play):
@@ -76,12 +81,17 @@ def settle(play: dict, draw: Optional[dict]) -> dict:
 
 def public_play(play: dict, draw: Optional[dict]) -> dict:
     s = settle(play, draw)
+    auto_won = tl(s["won_k"]) if is_auto(play) and s["state"] == SETTLED else None
+    override = is_override(play)
+    if override:
+        s = {**s, "state": SETTLED, "won_k": kurus(play["won"])}
     out = {k: play.get(k) for k in ("id", "kind", "game", "name", "date", "column_count", "column_price", "paid",
                                     "coupon_id", "group_id", "group_name", "created_at")}
     out["game_label"] = play.get("game_name") or GAME_LABELS[play["game"]]
     settled = s["state"] == SETTLED
     # Kesinleşmeyen kaydın neti yoktur (None): 0 TL kazanılmış gibi gösterilmez
-    out.update(state=s["state"], state_label=STATE_LABELS[s["state"]], hits=s["hits"], auto=is_auto(play),
+    out.update(state=s["state"], state_label="Kazanç elle girildi" if override else STATE_LABELS[s["state"]],
+               hits=s["hits"], auto=is_auto(play), won_override=override, auto_won=auto_won,
                won=tl(s["won_k"]) if settled or s["won_k"] else None,
                net=tl(s["won_k"] - kurus(play["paid"])) if settled else None)
     return out

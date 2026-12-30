@@ -120,7 +120,8 @@ Uçlar `/api/plays` (`backend/plays.py`, `plays_routes.py`, `play_guard.py`); he
 - **Oynandı işareti:** kupon `plays` kaydına bağlanır, kolonları kilitlenir (değiştirme ve silme 409). Kolon ücreti ve ödenen
   tutar kayda yazılır; ücret sonradan değişse de eski kayıt değişmez. Birlikte işaretlenen kuponlar grup olabilir.
   Diğer oyunlar elle girilir.
-- **Sonuç:** Şans Topu kazancı saklanmaz, her okumada o tarihin çekilişinden ve ikramiye tutarlarından hesaplanır; çekilişi
+- **Sonuç:** Kayıt düzenlenirken kazanılan tutar elle yazılabilir; yazılırsa otomatik hesabın yerine geçer, silinirse otomatik
+  hesap döner. Elle yazılmayan Şans Topu kazancı saklanmaz, her okumada o tarihin çekilişinden ve ikramiye tutarlarından hesaplanır; çekilişi
   yeniden kaydetmek kazancı katlamaz. Tutar yoksa kayıt "ikramiye tutarı bekleniyor" durumunda kalır ve kesin sayılmaz.
   Tutarlar çekiliş formunda ya da çekiliş satırındaki banknot düğmesiyle girilir (`PUT /api/draws/{id}/prizes`).
 - **Ay sınırı** Türkiye saatine göredir; kayıt, çekiliş tarihinin ayına yazılır.
