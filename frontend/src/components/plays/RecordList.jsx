@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileSpreadsheet, ListChecks, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileSpreadsheet, ListChecks, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { downloadBlob, errorText, playApi } from "@/lib/api";
 import { Panel } from "@/components/Panel";
@@ -8,12 +8,13 @@ import { fmtDay } from "@/components/coupon/ResultTab";
 import { money } from "@/lib/money";
 import { OFFICIAL_NOTE, PLAY_GAMES, tierLabel } from "@/lib/plays";
 import RecordForm from "@/components/plays/RecordForm";
+import BulkImport, { LastImport } from "@/components/plays/BulkImport";
 
 const Record = ({ r, onEdit, onDelete }) => (
   <li data-testid={`record-${r.id}`} className="py-4 flex flex-col sm:flex-row sm:items-start gap-3">
     <div className="flex-1 min-w-0">
       <p className="text-sm font-semibold text-slate-100 break-words">{r.game_label}{r.name ? ` · ${r.name}` : ""}</p>
-      <p className="text-xs text-slate-500 mt-0.5">{[fmtDay(r.date), r.column_count && `${r.column_count} kolon`, r.group_name].filter(Boolean).join(" · ")}</p>
+      <p className="text-xs text-slate-500 mt-0.5">{[fmtDay(r.date), r.column_count && `${r.column_count} kolon`, r.coupon_no && `Kupon no ${r.coupon_no}`, r.group_name].filter(Boolean).join(" · ")}</p>
       {r.hits.length > 0 && <p className="text-xs text-slate-400 mt-1">{r.hits.map((h) => r.won_override ? `${h.count} × ${tierLabel(h.tier)}` : `${h.count} × ${tierLabel(h.tier)}: ${h.prize == null ? "ikramiye tutarı bekleniyor" : money(h.prize)}`).join(" · ")}</p>}
       {r.won_override && <p data-testid="record-override" className="text-xs text-slate-400 mt-1">{r.state_label}</p>}
       {r.state !== "kesin" && <p data-testid="record-state" className="text-xs text-amber-300 mt-1">{r.state_label}</p>}
@@ -36,7 +37,7 @@ const RecordList = ({ year, month, version, onChanged }) => {
   const [scope, setScope] = useState("month");
   const [game, setGame] = useState("");
   const [rows, setRows] = useState(null);
-  const [editing, setEditing] = useState(null); // kayıt id'si ya da "new"
+  const [editing, setEditing] = useState(null); // kayıt id'si, "new" ya da "import"
   const [exporting, setExporting] = useState(false);
   const [shown, setShown] = useState(50);
   const params = { scope, year, month, ...(game ? { game } : {}) };
@@ -77,8 +78,11 @@ const RecordList = ({ year, month, version, onChanged }) => {
     <Panel testId="plays-records" title="Kayıtlar" icon={ListChecks} action={(
       <div className="flex flex-wrap gap-2">
         <button type="button" data-testid="record-add" onClick={() => setEditing("new")} className="btn btn-primary"><Plus className="h-4 w-4" /> Elle Ekle</button>
+        <button type="button" data-testid="bulk-open" onClick={() => setEditing("import")} disabled={editing === "import"} className="btn btn-ghost"><Upload className="h-4 w-4" /> Toplu İçe Aktar</button>
         <button type="button" data-testid="plays-export" onClick={exportExcel} disabled={exporting || !rows?.length} className="btn btn-ghost">{exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} Excel'e Aktar</button>
       </div>)}>
+      {editing === "import" && <BulkImport onSaved={onChanged} onClose={() => setEditing(null)} />}
+      <LastImport version={version} onChanged={onChanged} />
       <div className="grid grid-cols-2 sm:flex gap-3 mb-4">
         <select aria-label="Dönem" data-testid="plays-scope" className="field min-w-0" value={scope} onChange={(e) => setScope(e.target.value)}>
           <option value="month">Seçili ay</option><option value="year">Seçili yıl</option><option value="all">Tüm kayıtlar</option>

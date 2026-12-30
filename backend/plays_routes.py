@@ -2,37 +2,30 @@
 import asyncio
 import io
 import uuid
-from datetime import date, timedelta
+from datetime import date
 from typing import Callable, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from openpyxl.styles import Font
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import BulkWriteError, DuplicateKeyError
 
 import plays as pl
+import plays_import as imp
 from play_guard import BREAKS, PlayGuard, level_of, notices
+from plays import MAX_AMOUNT, check_day
 from prize_odds import TOTAL_FIVES, three_plus_count
+from scan_queue import ScanQueue
 from site_common import get_settings
 
 MAX_PLAYS = 20_000
+SCANS_PER_MINUTE = 30   # kullanıcı başına, toplu içe aktarmada
 MAX_BATCH = 10          # aynı anda işaretlenen kupon
-MAX_AMOUNT = 100_000_000
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 Game = Literal["sanstopu", "superloto", "sayisal", "onnumara", "millipiyango", "kazikazan", "iddaa", "diger"]
 Scope = Literal["month", "year", "all"]
-
-
-def check_day(v: str) -> str:
-    try:
-        d = date.fromisoformat(v)
-    except ValueError:
-        raise ValueError("Geçerli bir tarih girin.")
-    if not date(2000, 1, 1) <= d <= pl.today_tr() + timedelta(days=366):
-        raise ValueError("Tarih 2000 yılından sonra ve en fazla bir yıl ileride olmalıdır.")
-    return d.isoformat()
 
 
 def check_amount(v):
@@ -117,6 +110,29 @@ class BreakIn(Strict):
     kind: Literal["week", "month", "quarter"]
 
 
+class ImportText(Strict):
+    text: str = Field(max_length=2_000_000)
+
+
+class ImportRow(Strict):
+    """Önizleme tablosundaki satır: hücreler yazıldığı gibi metindir, sunucu her seferinde yeniden okur."""
+    date: str = Field(default="", max_length=10_000)
+    game: str = Field(default="", max_length=20)
+    game_name: str = Field(default="", max_length=10_000)
+    paid: str = Field(default="", max_length=10_000)
+    coupon_no: str = Field(default="", max_length=10_000)
+    column_count: str = Field(default="", max_length=10_000)
+    won: str = Field(default="", max_length=10_000)
+    columns: str = Field(default="", max_length=10_000)
+    name: str = Field(default="", max_length=80)
+    unsure: List[str] = Field(default=[], max_length=10)          # kullanıcının henüz onaylamadığı alanlar
+    decision: Optional[Literal["add", "skip"]] = None             # olası tekrar için kullanıcının kararı
+
+
+class ImportIn(Strict):
+    rows: List[ImportRow] = Field(min_length=1, max_length=imp.MAX_ROWS)
+
+
 class FivesIn(Strict):
     fives: List[List[int]] = Field(min_length=1, max_length=MAX_BATCH * 20)
 
@@ -129,6 +145,7 @@ class FivesIn(Strict):
 
 
 async def ensure_play_indexes(db):
+    await db.plays.create_index([("user_id", 1), ("coupon_no", 1)], unique=True, partialFilterExpression={"coupon_no": {"$type": "string"}})
     await db.plays.create_index([("user_id", 1), ("date", -1)])
     # Aynı kupon iki kez harcama yazılamaz
     await db.plays.create_index("coupon_id", unique=True, partialFilterExpression={"coupon_id": {"$type": "string"}})
@@ -145,17 +162,17 @@ def append_text_safe(ws, row):
 def add_records_sheet(wb: Workbook, rows: List[dict]):
     ws = wb.create_sheet("Kayıtlar")
     ws.append(["Tarih", "Oyun", "Kayıt", "Grup", "Kolon", "Kolon ücreti (TL)", "Harcanan (TL)", "Kazanılan (TL)",
-               "Net (TL)", "Durum", "İsabetler"])
+               "Net (TL)", "Durum", "İsabetler", "Kupon no"])
     for c in ws[1]:
         c.font = Font(bold=True)
     for r in rows:
         hits = ", ".join(f"{h['count']} x {h['tier'].replace('+0', '')}" for h in r["hits"])
         append_text_safe(ws, [date.fromisoformat(r["date"]), r["game_label"], r["name"] or "", r["group_name"] or "",
-                              r["column_count"], r["column_price"], r["paid"], r["won"], r["net"], r["state_label"], hits])
+                              r["column_count"], r["column_price"], r["paid"], r["won"], r["net"], r["state_label"], hits, r["coupon_no"] or ""])
         ws.cell(ws.max_row, 1).number_format = "DD.MM.YYYY"
         for col in (6, 7, 8, 9):
             ws.cell(ws.max_row, col).number_format = "#,##0.00"
-    for col, w in zip("ABCDEFGHIJK", (12, 20, 30, 20, 8, 16, 16, 16, 14, 26, 24)):
+    for col, w in zip("ABCDEFGHIJKL", (12, 20, 30, 20, 8, 16, 16, 16, 14, 26, 24, 20)):
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "A2"
 
@@ -167,18 +184,19 @@ def workbook_bytes(wb: Workbook) -> io.BytesIO:
     return out
 
 
-def make_plays_router(db, current_user: Callable, guard: PlayGuard) -> APIRouter:
+def make_plays_router(db, current_user: Callable, guard: PlayGuard, scanner: ScanQueue) -> APIRouter:
     col, coupons = db.plays, db.coupons
     router = APIRouter(prefix="/api/plays")
 
     async def with_draws(docs: List[dict]) -> List[tuple]:
         """(kayıt, çekilişi, sonuçlanmış hali); aynı tarihte birden çok çekiliş varsa son girilen geçerlidir."""
-        days = list({d["date"] for d in docs if pl.is_auto(d)})
         draws = {}
-        if days:
-            async for x in db.draws.find({"draw_date": {"$in": days}}, {"_id": 0}).sort("created_at", 1):
-                draws[x["draw_date"]] = x
-        pairs = [(d, draws.get(d["date"]) if pl.is_auto(d) else None) for d in docs]
+        for game, source in (("sanstopu", db.draws), ("superloto", db.superloto_draws)):
+            days = list({d["date"] for d in docs if d["game"] == game and pl.is_auto(d)})
+            if days:
+                async for x in source.find({"draw_date": {"$in": days}}, {"_id": 0}).sort("created_at", 1):
+                    draws[game, x["draw_date"]] = x
+        pairs = [(d, draws.get((d["game"], d["date"])) if pl.is_auto(d) else None) for d in docs]
         return [(d, x, pl.public_play(d, x)) for d, x in pairs]
 
     async def resolve(docs: List[dict]) -> List[dict]:
@@ -361,6 +379,107 @@ def make_plays_router(db, current_user: Callable, guard: PlayGuard) -> APIRouter
         await col.insert_one(dict(d))
         await guard.state(u["id"])
         return (await resolve([d]))[0]
+
+    # ---- Toplu içe aktarma (limit ve mola bunu kapatmaz: oynanmış kupon kayıt dışı kalmaz) ----
+    import_lock = asyncio.Lock()
+
+    async def read_import(fn, *args) -> dict:
+        try:
+            return await asyncio.to_thread(fn, *args)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    async def judge(user_id: str, rows: List[ImportRow]) -> List[dict]:
+        fields = {"_id": 0, "date": 1, "game": 1, "game_name": 1, "paid": 1, "columns": 1, "coupon_no": 1}
+        existing = await col.find({"user_id": user_id}, fields).to_list(MAX_PLAYS)
+        return await asyncio.to_thread(imp.judge, [r.model_dump() for r in rows], existing)
+
+    def import_doc(user_id: str, row: ImportRow, doc: dict, import_id: str, now: str) -> dict:
+        n = doc["column_count"]
+        return {"id": str(uuid.uuid4()), "user_id": user_id, "kind": "import", "name": row.name.strip() or None, **doc,
+                "column_price": pl.tl(pl.kurus(doc["paid"] / n)) if n else None, "won_at": now if doc["won"] is not None else None,
+                "import_id": import_id, "imported_at": now, "created_at": now, "updated_at": now}
+
+    async def last_import(user_id: str) -> Optional[dict]:
+        d = await col.find_one({"user_id": user_id, "import_id": {"$type": "string"}}, {"_id": 0, "import_id": 1, "imported_at": 1},
+                               sort=[("imported_at", -1)])
+        if not d:
+            return None
+        paid = [pl.kurus(x["paid"]) async for x in col.find({"user_id": user_id, "import_id": d["import_id"]}, {"_id": 0, "paid": 1})]
+        return {"id": d["import_id"], "at": d["imported_at"], "records": len(paid), "spent": pl.tl(sum(paid))}
+
+    @router.get("/import/template")
+    def import_template(u: dict = Depends(current_user)):
+        return StreamingResponse(io.BytesIO(imp.build_template()), media_type=XLSX_MIME,
+                                 headers={"Content-Disposition": "attachment; filename=harcama_sablonu.xlsx"})
+
+    @router.post("/import/file")
+    async def import_file(file: UploadFile = File(...), u: dict = Depends(current_user)):
+        """CSV ya da Excel'i okur, hiçbir şey kaydetmez."""
+        data = await file.read(imp.MAX_BYTES + 1)
+        if len(data) > imp.MAX_BYTES:
+            raise HTTPException(400, "Dosya en fazla 5 MB olabilir.")
+        return await read_import(imp.read_file, data, file.filename or "")
+
+    @router.post("/import/text")
+    async def import_text(body: ImportText, u: dict = Depends(current_user)):
+        return await read_import(imp.read_text, body.text)
+
+    @router.post("/import/scan")
+    async def import_scan(file: UploadFile = File(...), u: dict = Depends(current_user)):
+        """Tek bir kupon dosyası (PDF / PNG / JPG) → tek satır. Dosya saklanmaz."""
+        return imp.from_scan(await scanner.run(file, f"plays:{u['id']}", SCANS_PER_MINUTE, details=True))
+
+    @router.post("/import/check")
+    async def import_check(body: ImportIn, u: dict = Depends(current_user)):
+        """Önizleme: satırların durumu ve eklenecek satırların toplamı. Hiçbir şey kaydetmez."""
+        found = await judge(u["id"], body.rows)
+        now = pl.now_utc().isoformat()
+        known = [(r, import_doc(u["id"], row, r["doc"], "", now)) for r, row in zip(found, body.rows) if r["doc"]]
+        shown = await resolve([d for _, d in known])
+        for (r, _), p in zip(known, shown):
+            r.update({k: p[k] for k in ("won", "net", "state", "state_label")})
+        ready = [p for (r, _), p in zip(known, shown) if r["status"] == "ready"]
+        return {"rows": [{k: v for k, v in r.items() if k != "doc"} for r in found], "totals": pl.totals(ready)}
+
+    @router.post("/import")
+    async def import_save(body: ImportIn, u: dict = Depends(current_user)):
+        """Hazır satırları ekler. Hatalı, onay bekleyen ve tekrar olan satırlar eklenmez, diğerlerini de engellemez."""
+        async with import_lock:  # çift tıklama aynı satırları iki kez eklemesin
+            found = await judge(u["id"], body.rows)
+            import_id, now = str(uuid.uuid4()), pl.now_utc().isoformat()
+            ready = [(i, import_doc(u["id"], row, r["doc"], import_id, now))
+                     for i, (r, row) in enumerate(zip(found, body.rows)) if r["status"] == "ready"]
+            if ready:
+                await room(u["id"], len(ready))
+                try:
+                    await col.insert_many([dict(d) for _, d in ready], ordered=False)
+                except BulkWriteError as e:
+                    errors = e.details["writeErrors"]
+                    if any(x["code"] != 11000 for x in errors) or e.details.get("writeConcernErrors"):
+                        await col.delete_many({"user_id": u["id"], "import_id": import_id})
+                        raise
+                    for x in errors:  # aynı kupon no başka bir istekle az önce eklendi
+                        found[ready[x["index"]][0]].update(status="skip", note="Bu kupon no günlükte kayıtlı.")
+        await guard.state(u["id"])
+        states = [r["status"] for r in found]
+        return {"added": states.count("ready"), "skipped": states.count("skip"),
+                "statuses": ["added" if x == "ready" else x for x in states], "last": await last_import(u["id"])}
+
+    @router.get("/import/last")
+    async def get_last_import(u: dict = Depends(current_user)):
+        return await last_import(u["id"])
+
+    @router.delete("/import/{import_id}")
+    async def undo_import(import_id: str, u: dict = Depends(current_user)):
+        """Yalnızca son aktarma geri alınır; daha önceki aktarmalara ve elle girilen kayıtlara dokunulmaz."""
+        async with import_lock:
+            last = await last_import(u["id"])
+            if not last or last["id"] != import_id:
+                raise HTTPException(409, "Bu aktarma artık son aktarma değil. Sayfayı yenileyin.")
+            await guard.state(u["id"])
+            res = await col.delete_many({"user_id": u["id"], "import_id": import_id})
+        return {"deleted": res.deleted_count, "last": await last_import(u["id"])}
 
     @router.put("/{play_id}")
     async def edit_play(play_id: str, body: dict, u: dict = Depends(current_user)):

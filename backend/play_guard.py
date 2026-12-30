@@ -83,6 +83,8 @@ def notices(items: List[tuple], now: datetime) -> List[dict]:
     # 2) Kayıptan sonraki 24 saat içinde her zamankinden yüksek harcama. Birlikte girilen kayıtlar tek giriş sayılır.
     entries = {}
     for d, _, _ in items:
+        if d["kind"] == "import":  # geçmiş kuponların toplu girilmesi yeni bir harcama davranışı değildir
+            continue
         e = entries.setdefault(d["created_at"], {"k": 0, "date": d["date"]})
         e["k"] += pl.kurus(d["paid"])
         e["date"] = max(e["date"], d["date"])

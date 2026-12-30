@@ -127,10 +127,16 @@ Uçlar `/api/plays` (`backend/plays.py`, `plays_routes.py`, `play_guard.py`); he
   hesap döner. Elle yazılmayan Şans Topu kazancı saklanmaz, her okumada o tarihin çekilişinden ve ikramiye tutarlarından hesaplanır; çekilişi
   yeniden kaydetmek kazancı katlamaz. Tutar yoksa kayıt "ikramiye tutarı bekleniyor" durumunda kalır ve kesin sayılmaz.
   Tutarlar çekiliş formunda ya da çekiliş satırındaki banknot düğmesiyle girilir (`PUT /api/draws/{id}/prizes`).
+- **Toplu içe aktarma** (`plays_import.py`, `/api/plays/import/...`): CSV, Excel (`template` ile şablon), yapıştırılan tablo ya da
+  birden çok kupon PDF'i / görseli. Zorunlu alanlar çekiliş tarihi, oyun ve ödenen tutardır. Satırlar kaydedilmeden düzenlenebilir
+  tabloda gösterilir; okunamayan ya da iki anlama gelen değer (`1,250` gibi) tahmin edilmez, görselden okunan alanlar onay ister.
+  Hatalı satır diğerlerini engellemez. Kupon no aynıysa satır atlanır; numara yoksa tarih, oyun, tutar ve kolonlar aynıysa sorulur.
+  İkramiye yazılmamışsa Şans Topu ve Süper Loto kolonları kayıtlı çekilişten hesaplanır (Süper Loto'da ikramiye tutarı
+  tutulmadığı için 2 ve üzeri isabet "bekleniyor" kalır, tutar elle yazılır). `DELETE /import/{id}` yalnızca son aktarmayı geri alır.
 - **Ay sınırı** Türkiye saatine göredir; kayıt, çekiliş tarihinin ayına yazılır.
 - **Aylık limit** (`play_limits`): düşürme hemen, artırma ve kaldırma 7 gün sonra geçerli olur. Limit dolunca yeni kupon
   oluşturma, taslak kolonu değiştirme, içe aktarma, optimize etme, kaydetmeden dışa aktarma ve iddaa kuponu ay sonuna kadar
-  403 döner; kayıt silmek ya da düzenlemek kilidi açmaz. Oynanmış kuponun kaydı her zaman açıktır.
+  403 döner; kayıt silmek ya da düzenlemek kilidi açmaz. Oynanmış kuponun kaydı ve toplu içe aktarma her zaman açıktır.
 - **Mola** (1 hafta / 1 ay / 3 ay): aynı uçlara ek olarak ID üretme de kapanır; erken bitirilemez, yalnızca uzatılabilir.
 - Girişsiz açık olan uçlarda (optimize, içe aktarma, ID üretme) limit ve mola yalnızca istek oturumla gelirse uygulanır.
 - **Veri:** `GET /export-all` tüm veriyi Excel olarak verir; `DELETE /api/plays?confirm=true` kayıtları siler, limit, mola ve ay
@@ -180,7 +186,7 @@ Gerçek veritabanında aydınlatma metni ya da sözleşme yayındaysa hesap aça
 onları da test veritabanında çalıştırın.
 `tests/test_optimizer.py` içindeki boş havuz testi havuzu silip yeniden ürettiği için yalnızca adı `_test` ile biten veritabanında çalışır.
 Artı top dağıtımının testleri ön yüzdedir (backend gerekmez): `cd frontend`, `$env:CI = "true"; yarn test src/lib/bonus.test.js`.
-`tests/test_plays.py` ve `tests/test_play_guard.py` harcama, limit ve mola kurallarını dener; kendi geçici hesaplarını kullanır.
+`tests/test_plays.py`, `tests/test_plays_import.py` ve `tests/test_play_guard.py` harcama, toplu içe aktarma, limit ve mola kurallarını dener; kendi geçici hesaplarını kullanır.
 Yalnızca belirli dosyaları çalıştırmak için: `... -m pytest tests/test_coupons.py tests/test_draws.py -q`
 
 ## Veri

@@ -448,7 +448,26 @@ def _answer(source, game, certain, name, rows: Dict[str, List[dict]]) -> dict:
     return {"source": source, "game": game, "game_certain": certain, "name": name, "rows": rows}
 
 
-def scan(data: bytes, hint: str = "sanstopu", rotate: int = 0) -> dict:
+def read_ticket(lines: List[str]) -> Dict[str, str]:
+    """Biletten yalnızca adıyla yazılmış bilgiler: çekiliş tarihi, tutar, kupon no. Birden çok farklı değer varsa boş bırakılır."""
+    found: Dict[str, set] = {"date": set(), "paid": set(), "coupon_no": set()}
+    for i, line in enumerate(lines):
+        t, f = normalize(line), fold(line)
+        if "cekilis" in f:
+            for near in (t, normalize(lines[i + 1]) if i + 1 < len(lines) else ""):
+                dates = re.findall(r"(?<!\d)(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(20\d\d)(?!\d)", near)
+                if dates:
+                    found["date"] |= {f"{int(d):02d}.{int(m):02d}.{y}" for d, m, y in dates}
+                    break
+        if "tutar" in f or "toplam" in f:
+            found["paid"] |= set(re.findall(r"(?<![\d.,])\d[\d.]*,\d{2}(?!\d)", t))
+        m = re.search(r"(?:kupon|bilet|seri)\s*(?:no|numaras[ıi])\W*(\d[\d -]{4,38}\d)", t, re.I)
+        if m:
+            found["coupon_no"].add(re.sub(r"\s+", "", m[1]))
+    return {k: v.pop() for k, v in found.items() if len(v) == 1}
+
+
+def scan(data: bytes, hint: str = "sanstopu", rotate: int = 0, details: bool = False) -> dict:
     doc = _open(data)
     if doc["embedded"]:
         e = doc["embedded"]
@@ -469,4 +488,5 @@ def scan(data: bytes, hint: str = "sanstopu", rotate: int = 0) -> dict:
         lines = [line for p in pages[:2] for line in scan_photo(p)]
         rows = rows_from_lines(lines)
     game, certain = choose_game(rows, " ".join(p for line in lines for p in line), hint)
-    return _answer("ocr", game, certain, _own_name(lines), rows)
+    out = _answer("ocr", game, certain, _own_name(lines), rows)
+    return {**out, "details": read_ticket([" ".join(x) for x in lines])} if details else out

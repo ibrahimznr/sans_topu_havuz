@@ -22,7 +22,6 @@ MAX_COLUMNS = 20
 MAX_COUPONS = 200
 LOCKED = "Bu kupon oynandı olarak işaretli, kolonları kilitli. Değiştirmek için önce işareti geri alın."
 SCANS_PER_MINUTE = 10   # IP başına; yazı tanıma işlemciyi yorar
-SCAN_QUEUE = 5          # aynı anda bekleyen en fazla tarama
 OPTIMIZE_PER_MINUTE = 30  # IP başına
 OPTIMIZE_QUEUE = 8        # aynı anda bekleyen en fazla hesap (her biri ~1 sn)
 EXPORT_TYPES = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg"}
@@ -146,7 +145,7 @@ class ResultExportIn(CouponIn):
     draw_id: Optional[str] = Field(default=None, max_length=64)
 
 
-def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable, optional_user: Callable, guard) -> APIRouter:
+def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable, optional_user: Callable, guard, scanner) -> APIRouter:
     """pool: bellekteki Şans Topu havuzu (yalnızca okunur), decode: havuz anahtarı → (ana sayılar, artı top)"""
     col = db.coupons
     router = APIRouter(prefix="/api/coupons")
@@ -238,34 +237,12 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
             optimizing["waiting"] -= 1
 
     # ---- Dışarıdan kupon aktarma (giriş gerektirmez; dosya kaydedilmez) ----
-    scan_lock = asyncio.Lock()
-    scans = {"waiting": 0, "minute": 0, "ips": {}}
-
     @router.post("/scan")
     async def scan_file(request: Request, file: UploadFile = File(...), game: Game = Query("sanstopu"),
                         rotate: int = Query(0, ge=0, le=270, multiple_of=90), u: Optional[dict] = Depends(optional_user)):
         """Dosyadaki kolonları okur, hiçbir şey kaydetmez. Emin olunmayan satırlar ok=False döner."""
         await guard.check_create(u)
-        import coupon_scan  # yazı tanıma paketleri yalnızca kullanılınca yüklensin
-        minute, ip = int(time.time() // 60), request.client.host if request.client else "-"
-        if scans["minute"] != minute:
-            scans.update(minute=minute, ips={})
-        scans["ips"][ip] = scans["ips"].get(ip, 0) + 1
-        if scans["ips"][ip] > SCANS_PER_MINUTE:
-            raise HTTPException(429, "Çok sık tarama yaptınız. Lütfen bir dakika sonra tekrar deneyin.")
-        data = await file.read(coupon_scan.MAX_BYTES + 1)
-        if len(data) > coupon_scan.MAX_BYTES:
-            raise HTTPException(400, "Dosya en fazla 10 MB olabilir.")
-        if scans["waiting"] >= SCAN_QUEUE:
-            raise HTTPException(503, "Şu anda çok sayıda kupon taranıyor. Lütfen biraz sonra tekrar deneyin.")
-        scans["waiting"] += 1
-        try:
-            async with scan_lock:  # sırayla: PDF okuyucu ve yazı tanıma aynı anda tek iş yapar
-                return await asyncio.to_thread(coupon_scan.scan, data, game, rotate)
-        except coupon_scan.ScanError as e:
-            raise HTTPException(400, str(e))
-        finally:
-            scans["waiting"] -= 1
+        return await scanner.run(file, request.client.host if request.client else "-", SCANS_PER_MINUTE, game, rotate)
 
     # ---- Salt okunur paylaşım (giriş gerektirmez) ----
     @router.get("/shared/{token}")

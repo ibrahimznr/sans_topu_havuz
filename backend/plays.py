@@ -15,6 +15,8 @@ except ZoneInfoNotFoundError:  # Windows'ta saat dilimi verisi yok; Türkiye 201
     TR = timezone(timedelta(hours=3))
 
 PRIZE_KEYS = ("5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1", "0+1")
+LOTO_KEYS = ("6", "5", "4", "3", "2")  # Süper Loto: en az 2 bilen ikramiye alır
+MAX_AMOUNT = 100_000_000
 GAME_LABELS = {"sanstopu": "Şans Topu", "superloto": "Süper Loto", "sayisal": "Çılgın Sayısal Loto",
                "onnumara": "On Numara", "millipiyango": "Milli Piyango", "kazikazan": "Kazı Kazan",
                "iddaa": "İddaa", "diger": "Diğer"}
@@ -30,6 +32,16 @@ def now_utc() -> datetime:
 
 def today_tr(now: Optional[datetime] = None) -> date:
     return (now or now_utc()).astimezone(TR).date()
+
+
+def check_day(v: str) -> str:
+    try:
+        d = date.fromisoformat(v)
+    except ValueError:
+        raise ValueError("Geçerli bir tarih girin.")
+    if not date(2000, 1, 1) <= d <= today_tr() + timedelta(days=366):
+        raise ValueError("Tarih 2000 yılından sonra ve en fazla bir yıl ileride olmalıdır.")
+    return d.isoformat()
 
 
 def month_of(now: Optional[datetime] = None) -> str:
@@ -51,11 +63,15 @@ def tl(k: int) -> float:
 
 def tier_of(column: dict, draw: dict) -> str:
     hits = len(set(column["main_numbers"]) & set(draw["main_numbers"]))
+    if draw.get("bonus_number") is None:
+        return str(hits)
     return f"{hits}+{int(column.get('bonus_number') == draw['bonus_number'])}"
 
 
 def is_auto(play: dict) -> bool:
-    """Sonucu çekilişten hesaplanan kayıt: kolonları bilinen Şans Topu kuponu."""
+    """Sonucu çekilişten hesaplanan kayıt: Şans Topu kuponu ya da kolonlarıyla içe aktarılan Şans Topu / Süper Loto kaydı."""
+    if play["kind"] == "import":
+        return bool(play.get("columns")) and play["game"] in ("sanstopu", "superloto")
     return play["kind"] == "coupon" and play["game"] == "sanstopu"
 
 
@@ -73,7 +89,7 @@ def settle(play: dict, draw: Optional[dict]) -> dict:
         return {"state": WAIT_DRAW, "won_k": 0, "hits": []}
     counts = Counter(tier_of(c, draw) for c in play["columns"])
     prizes = draw.get("prizes") or {}
-    hits = [{"tier": t, "count": counts[t], "prize": prizes.get(t)} for t in PRIZE_KEYS if counts[t]]
+    hits = [{"tier": t, "count": counts[t], "prize": prizes.get(t)} for t in (LOTO_KEYS if play["game"] == "superloto" else PRIZE_KEYS) if counts[t]]
     waiting = any(h["prize"] is None for h in hits)
     return {"state": WAIT_PRIZE if waiting else SETTLED, "hits": hits,
             "won_k": sum(kurus(h["prize"]) * h["count"] for h in hits if h["prize"] is not None)}
@@ -86,11 +102,12 @@ def public_play(play: dict, draw: Optional[dict]) -> dict:
     if override:
         s = {**s, "state": SETTLED, "won_k": kurus(play["won"])}
     out = {k: play.get(k) for k in ("id", "kind", "game", "name", "date", "column_count", "column_price", "paid",
-                                    "coupon_id", "group_id", "group_name", "created_at")}
+                                    "coupon_id", "coupon_no", "group_id", "group_name", "created_at")}
     out["game_label"] = play.get("game_name") or GAME_LABELS[play["game"]]
     settled = s["state"] == SETTLED
+    label = "Kazanç bekleniyor" if play["kind"] == "import" and s["state"] == WAIT_USER else STATE_LABELS[s["state"]]
     # Kesinleşmeyen kaydın neti yoktur (None): 0 TL kazanılmış gibi gösterilmez
-    out.update(state=s["state"], state_label="Kazanç elle girildi" if override else STATE_LABELS[s["state"]],
+    out.update(state=s["state"], state_label="Kazanç elle girildi" if override else label,
                hits=s["hits"], auto=is_auto(play), won_override=override, auto_won=auto_won,
                won=tl(s["won_k"]) if settled or s["won_k"] else None,
                net=tl(s["won_k"] - kurus(play["paid"])) if settled else None)
