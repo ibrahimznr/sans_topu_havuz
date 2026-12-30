@@ -170,3 +170,6 @@ def test_latest_draw_is_newest_by_date(cleanup_ids):
     assert r.status_code == 200
     d = r.json()
     assert d["id"] == b["id"] and d["main_numbers"] == [6, 12, 18, 26, 31] and d["bonus_number"] == 8
+    brief = requests.get(f"{API}/brief", timeout=10).json()  # kuponun kendi çekilişi buradan seçilir
+    assert [x["id"] for x in brief[:2]] == [b["id"], a["id"]]
+    assert set(brief[0]) == {"id", "draw_date", "main_numbers", "bonus_number"}

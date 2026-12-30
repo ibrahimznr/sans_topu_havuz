@@ -332,6 +332,11 @@ def make_draws_router(db, state: dict, mask_of: Callable, decode: Callable) -> A
         draws = await all_draws()
         return draws[0].model_dump() if draws else None
 
+    @router.get("/brief")
+    async def brief_draws():
+        """Bütün çekilişler, yalnızca tarih ve sayılar (en yeni önce); kuponun kendi çekilişi buradan seçilir."""
+        return [d.model_dump(include={"id", "draw_date", "main_numbers", "bonus_number"}) for d in await all_draws()]
+
     @router.get("/{draw_id}/matches")
     async def draw_matches(draw_id: str):
         doc = await col.find_one({"id": draw_id}, {"_id": 0})

@@ -173,6 +173,8 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
         draws = db[GAME_RULES[game]["draws"]]
         proj = {"_id": 0, "draw_date": 1, "main_numbers": 1, "bonus_number": 1}
         draw_doc = await draws.find_one({"id": draw_id}, proj) if draw_id else None
+        if draw_id and not draw_doc:
+            raise HTTPException(404, "Çekiliş bulunamadı; silinmiş olabilir.")  # başka tarihin sonucu verilmez
         if not draw_doc:
             draw_doc = await draws.find_one({}, proj, sort=[("draw_date", -1), ("created_at", -1)])
         if not draw_doc:
@@ -317,7 +319,7 @@ def make_coupons_router(db, current_user: Callable, pool: dict, decode: Callable
 
     @router.post("/result-export")
     async def export_result(body: ResultExportIn, format: ExportFormat = Query("pdf"), u: dict = Depends(current_user)):
-        """Açık kuponun son çekilişe göre sonucunu (isabetler renkli) dışa aktarır; hiçbir şey saklanmaz."""
+        """Kuponun seçilen (verilmezse son) çekilişe göre sonucunu (isabetler renkli) dışa aktarır; hiçbir şey saklanmaz."""
         return await export_response((body.name or "").strip() or default_name(), body.column_docs(), format,
                                      await find_draw(body.draw_id, body.game), body.game)
 

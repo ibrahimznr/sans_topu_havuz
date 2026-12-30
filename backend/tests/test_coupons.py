@@ -246,10 +246,10 @@ def test_superloto_result_export_uses_superloto_draws(mongo):
             r = requests.post(f"{COUPONS}/result-export", headers=u["h"], params={"format": fmt}, json=body)
             assert r.status_code == 200, r.text
             assert r.content.startswith(MAGIC[fmt]) and "_sonuc." in r.headers["content-disposition"]
-        # Şans Topu çekilişinin id'si Süper Loto kuponunda geçmez: en son Süper Loto çekilişi (2099) kullanılır
-        latest = requests.post(f"{COUPONS}/result-export", headers=u["h"], params={"format": "png"},
+        # Olmayan çekiliş istenince sessizce başka tarihin sonucu verilmez
+        missing = requests.post(f"{COUPONS}/result-export", headers=u["h"], params={"format": "png"},
                                json={**body, "draw_id": "yok-boyle-bir-id"})
-        assert latest.status_code == 200
+        assert missing.status_code == 404
         assert mongo.coupons.count_documents({"user_id": u["id"]}) == 0
     finally:
         requests.delete(f"{BASE}/api/superloto/draws/{d['id']}")

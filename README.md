@@ -84,8 +84,11 @@ yarn start
 - Taslak kuponlar (`/api/coupons`, Mongo `coupons`) yalnızca sahibine görünür ve **yalnızca kolonların sayılarını**
   tutar; havuz ID'si kupona yazılmaz (kolonda ek alan gönderilirse 422).
 - Dışa aktarma: `GET /api/coupons/{id}/export`, `POST /api/coupons/export` (kaydedilmemiş kupon),
-  `POST /api/coupons/result-export` (son çekilişe göre sonuç); `?format=pdf|png|jpg`. Görseller Pillow ile çizilir,
+  `POST /api/coupons/result-export` (`draw_id` çekilişine, verilmezse son çekilişe göre sonuç); `?format=pdf|png|jpg`. Görseller Pillow ile çizilir,
   yazı tipi sistemden alınır (Windows: Segoe UI / Arial, Linux: DejaVu / Liberation).
+- **Sonuç sekmesi:** açık kupon için çekiliş tarihi seçilir (varsayılan son çekiliş; liste `GET /api/draws/brief` ve
+  `/api/superloto/draws/brief`). Oynandı işaretlerken kuponun çekiliş tarihi sorulur, kendiliğinden doldurulmaz; oynanmış
+  kuponun "Sonucu gör" ekranı hep o tarihin çekilişini kullanır, çekiliş yoksa başka tarihe geçmez.
 - **Dengeli Artı Top** (yalnızca Şans Topu, `frontend/src/lib/bonus.js`): anahtar açıkken (varsayılan) kupona eklenen kolona
   kuponda en az kullanılan artı top verilir; "Artı Topları Dengele" tüm kolonları yeniden dağıtır (her artı top en az
   ⌊N/14⌋, en fazla ⌈N/14⌉ kez; aynı artı topu alanların ortak ana sayısı en az), artı topa tıklanarak elle de seçilir.

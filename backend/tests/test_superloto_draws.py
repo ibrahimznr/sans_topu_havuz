@@ -79,6 +79,14 @@ def test_excel_template_and_import(created):
     created.extend(x["id"] for x in requests.get(API, timeout=60).json() if x["draw_date"] == "2099-04-05")
 
 
+def test_brief_lists_every_draw_newest_first(created):
+    """Kuponun kendi çekilişi bu listeden seçilir."""
+    rows = requests.get(f"{API}/brief", timeout=30).json()
+    assert {tuple(sorted(x)) for x in rows} == {("draw_date", "id", "main_numbers")}
+    dates = [x["draw_date"] or "" for x in rows]
+    assert dates == sorted(dates, reverse=True) and rows[0] == {k: v for k, v in requests.get(f"{API}/latest", timeout=30).json().items() if k in rows[0]}
+
+
 def test_latest_and_stats(created):
     latest = requests.get(f"{API}/latest", timeout=30).json()
     assert latest["draw_date"] >= "2099-04-05"

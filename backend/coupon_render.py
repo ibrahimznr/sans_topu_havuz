@@ -194,7 +194,7 @@ def render(name: str, columns: List[dict], fmt: str, game: str = "sanstopu") -> 
 
 
 # ---------------------------------------------------------------------------
-# Sonuç (son çekilişe göre isabetler)
+# Sonuç (seçilen çekilişe göre isabetler)
 # ---------------------------------------------------------------------------
 WINNING = ["5+1", "5+0", "4+1", "4+0", "3+1", "3+0", "2+1", "1+1", "0+1"]
 SL_WINNING = ["6", "5", "4", "3"]  # Süper Loto: 6, 5, 4 ve 3 bilen
@@ -233,10 +233,10 @@ def _result_header(draw, name, columns, draw_doc, results, page, game="sanstopu"
         meta += f"  ·  Sayfa {page}"
     draw.text((MARGIN, 182), meta, font=font("regular", 22), fill=MUTED)
 
-    # Son çekiliş kartı
+    # Çekiliş kartı
     top, bottom = 230, 330
     draw.rounded_rectangle((MARGIN, top, W - MARGIN, bottom), radius=18, fill=ZEBRA, outline=LINE, width=2)
-    draw.text((MARGIN + 30, top + 30), "SON ÇEKİLİŞ", font=font("bold", 20), fill=AMBER_INK)
+    draw.text((MARGIN + 30, top + 30), "ÇEKİLİŞ SONUCU", font=font("bold", 20), fill=AMBER_INK)
     draw.text((MARGIN + 30, top + 58), _fmt_day(draw_doc.get("draw_date")), font=font("regular", 22), fill=MUTED)
     x, cy = MARGIN + 330, (top + bottom) // 2
     for n in draw_doc["main_numbers"]:
@@ -293,7 +293,7 @@ def _result_rows(draw, columns, results, draw_doc, start_no, top):
 def _result_footer(draw, height, game="sanstopu"):
     y = height - FOOTER_H + 30
     draw.line((MARGIN, y - 16, W - MARGIN, y - 16), fill=LINE, width=2)
-    draw.text((MARGIN, y), "Dolu toplar son çekilişte çıkan sayılardır; halka olanlar isabet etmemiştir.",
+    draw.text((MARGIN, y), "Dolu toplar bu çekilişte çıkan sayılardır; halka olanlar isabet etmemiştir.",
               font=font("regular", 20), fill=MUTED)
     cats = "6, 5, 4 ve 3 bilen" if game == "superloto" else "5+1, 5, 4+1, 4, 3+1, 3, 2+1, 1+1, 0+1"
     draw.text((MARGIN, y + 30), f"Yeşil: ikramiye kategorisi ({cats}). Taslaktır; resmî sonuç değildir.",

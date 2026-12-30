@@ -9,7 +9,7 @@ import { BY_HAND, balanceColumns, planAdd, withBonus } from "@/lib/bonus";
 const DRAFT_KEYS = { sanstopu: "coupon-draft", superloto: "coupon-draft-superloto" };
 const GAME_KEY = "coupon-game";
 const BALANCED_KEY = "coupon-balanced-bonus"; // "0": kapalı; varsayılan açık
-const EMPTY_DRAFT = { id: null, name: "", columns: [] };
+const EMPTY_DRAFT = { id: null, name: "", columns: [], drawDate: null }; // drawDate: sonucun bakıldığı çekiliş (null: son çekiliş)
 export const MAX_COLUMNS = 20;
 
 // Kupon yalnızca kolonun sayılarını tutar; havuz ID'si kupona hiç girmez. Süper Loto'da artı top yoktur.
@@ -34,7 +34,7 @@ export const columnKey = (c) => `${c.main_numbers.join("-")}${c.bonus_number != 
 const readDraft = (game) => {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT_KEYS[game]));
-    if (d && Array.isArray(d.columns)) return { id: d.id || null, name: d.name || "", columns: d.columns.map(storedColumn) };
+    if (d && Array.isArray(d.columns)) return { id: d.id || null, name: d.name || "", columns: d.columns.map(storedColumn), drawDate: d.drawDate || null };
   } catch { /* bozuk kayıt: boş başla */ }
   return EMPTY_DRAFT;
 };
@@ -153,13 +153,14 @@ export const CouponProvider = ({ children }) => {
 
   const removeColumn = (key) => setDraft((d) => ({ ...d, columns: d.columns.filter((c) => columnKey(c) !== key) }));
   const setName = (name) => setDraft((d) => ({ ...d, name }));
+  const setDrawDate = (drawDate) => setDraft((d) => ({ ...d, drawDate }));
   const newDraft = () => setDraft(EMPTY_DRAFT);
 
   // Dışarıdan aktarılan kupon: o oyunun açık kuponunun yerine yeni, kaydedilmemiş kupon açılır
   const importCoupon = (target, name, columns) => {
     const seen = new Set();
     const unique = columns.filter((c) => !seen.has(columnKey(c)) && seen.add(columnKey(c)));
-    setDraft({ id: null, name: name.trim().slice(0, 80), columns: unique.slice(0, MAX_COLUMNS) }, target);
+    setDraft({ id: null, name: name.trim().slice(0, 80), columns: unique.slice(0, MAX_COLUMNS), drawDate: null }, target);
     setGame(target);
     toast.success(`${Math.min(unique.length, MAX_COLUMNS)} kolonla yeni ${gameOf(target).label} kuponu açıldı`);
   };
@@ -170,7 +171,7 @@ export const CouponProvider = ({ children }) => {
     try {
       const body = { name: draft.name.trim() || null, game, columns: draft.columns };
       const { data } = draft.id ? await couponApi.put(`/${draft.id}`, body) : await couponApi.post("", body);
-      setDraft({ id: data.id, name: data.name, columns: data.columns });
+      setDraft((d) => ({ ...d, id: data.id, name: data.name, columns: data.columns }));
       toast.success(draft.id ? "Taslak kupon güncellendi" : "Taslak kupon kaydedildi");
       loadDrafts();
       return true;
@@ -194,7 +195,7 @@ export const CouponProvider = ({ children }) => {
     const target = gameOf(c.game).id;
     const played = c.status === "oynandi"; // kilitli: kopyası yeni kupon olarak açılır
     if (played) toast.info("Oynanan kupon kilitli. Kopyası yeni kupon olarak açıldı.");
-    setDraft({ id: played ? null : c.id, name: played ? `${c.name.slice(0, 72)} kopya` : c.name, columns: c.columns.map(storedColumn) }, target);
+    setDraft({ id: played ? null : c.id, name: played ? `${c.name.slice(0, 72)} kopya` : c.name, columns: c.columns.map(storedColumn), drawDate: null }, target);
     setGame(target);
   };
 
@@ -258,17 +259,17 @@ export const CouponProvider = ({ children }) => {
   };
 
   // Kayıtlı taslak (coupon verilirse) ya da açık kuponun o anki hali dışa aktarılır; açık kupon için hiçbir şey kaydedilmez.
-  // resultDrawId verilirse açık kuponun o çekilişe göre sonucu (isabetler renkli) dışa aktarılır.
+  // resultDrawId verilirse kuponun o çekilişe göre sonucu (isabetler renkli) dışa aktarılır.
   const exportCoupon = async (format, coupon = null, resultDrawId = null) => {
     if (!user) return false;
     if (!coupon && !resultDrawId && guard?.create_block) { toast.info(guard.create_block); return false; }
     try {
-      const body = { name: draft.name.trim() || null, game, columns: draft.columns };
+      const body = coupon ? { name: coupon.name, game: gameOf(coupon.game).id, columns: coupon.columns.map(storedColumn) } : { name: draft.name.trim() || null, game, columns: draft.columns };
       const opts = { params: { format }, responseType: "blob" };
-      const { data } = coupon
-        ? await couponApi.get(`/${coupon.id}/export`, opts)
-        : resultDrawId
-          ? await couponApi.post("/result-export", { ...body, draw_id: resultDrawId }, opts)
+      const { data } = resultDrawId
+        ? await couponApi.post("/result-export", { ...body, draw_id: resultDrawId }, opts)
+        : coupon
+          ? await couponApi.get(`/${coupon.id}/export`, opts)
           : await couponApi.post("/export", body, opts);
       const stem = fileStem(coupon ? coupon.name : draft.name || "kupon") + (resultDrawId ? "_sonuc" : "");
       downloadBlob(data, `${stem}.${format}`);
@@ -285,7 +286,7 @@ export const CouponProvider = ({ children }) => {
     user, authReady, authenticate, logout,
     draft, drafts, open, setOpen, saving, game, setGame, coupons,
     balanced, setBalanced, replaceColumns, balanceBonuses, canUndoBalance, undoBalance, setBonus,
-    addColumns, removeColumn, setName, newDraft, importCoupon, saveDraft, openDraft, deleteDraft, exportCoupon, shareDraft, unshareDraft,
+    addColumns, removeColumn, setName, setDrawDate, newDraft, importCoupon, saveDraft, openDraft, deleteDraft, exportCoupon, shareDraft, unshareDraft,
     guard, applyGuard, playsVersion, playsChanged, markPlayed, unmarkPlayed,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [user, authReady, coupons, game, drafts, open, saving, balanced, undo, playsVersion, guard]);

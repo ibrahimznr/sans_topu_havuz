@@ -4,16 +4,20 @@ import { useCoupon } from "@/context/CouponContext";
 import { useSite } from "@/context/SiteContext";
 import { gameOf } from "@/lib/games";
 import { money, moneyInput, parseMoney } from "@/lib/money";
-import { FILLS_TEXT, fillsLimit, todayTR } from "@/lib/plays";
+import { FILLS_TEXT, fillsLimit } from "@/lib/plays";
+import { fmtDay, useDraws } from "@/components/coupon/ResultTab";
 import { CouponReport } from "@/components/coupon/BonusPanel";
 
 // Kayıtlı taslakları "oynandı" yapar: harcama yazılır, kolonlar kilitlenir
 const PlayPanel = ({ coupons, onClose }) => {
-  const { markPlayed, guard } = useCoupon();
+  const { markPlayed, guard, coupons: opened } = useCoupon();
   const { settings } = useSite();
   const game = gameOf(coupons[0].game);
   const price = game.id === "sanstopu" ? settings.sanstopu_column_price ?? 15 : null;
-  const [date, setDate] = useState(todayTR());
+  // Tarih kullanıcıya sorulur; yalnızca Sonuç sekmesinde bu kupon için tarih seçildiyse o önerilir
+  const [date, setDate] = useState(() => coupons.map((c) => (opened[game.id].id === c.id ? opened[game.id].drawDate : null)).find(Boolean) || "");
+  const { draws, error } = useDraws(game);
+  const known = !!date && draws?.some((d) => d.draw_date === date);
   const [paid, setPaid] = useState(() => Object.fromEntries(coupons.map((c) => [c.id, price ? moneyInput(c.columns.length * price) : ""])));
   const [group, setGroup] = useState(coupons.length > 1);
   const [groupName, setGroupName] = useState("");
@@ -39,9 +43,15 @@ const PlayPanel = ({ coupons, onClose }) => {
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div><p className="text-xs font-semibold text-slate-400 mb-1.5">Oyun</p><p className="py-2.5 text-sm font-semibold text-slate-100">{game.label}</p></div>
-          <label className="min-w-0"><span className="block text-xs font-semibold text-slate-400 mb-1.5">Çekiliş tarihi</span>
+          <label className="min-w-0"><span className="block text-xs font-semibold text-slate-400 mb-1.5">Kuponun çekiliş tarihi</span>
             <input data-testid="play-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="field w-full !px-2 text-sm" /></label>
         </div>
+        <p data-testid="play-date-info" className={`text-xs leading-relaxed ${date ? "text-slate-400" : "text-amber-300"}`}>
+          {!date ? `Biletin üzerindeki çekiliş tarihini seçin${coupons.length > 1 ? "; seçilen bütün kuponlara yazılır" : ""}.`
+            : !draws || error ? "Sonuç bu tarihin çekilişine göre gösterilir."
+              : known ? `${fmtDay(date)} çekilişi kayıtlı. Sonuç bu çekilişe göre gösterilir.`
+                : `${fmtDay(date)} için kayıtlı ${game.label} çekilişi yok. Girildiğinde sonuç o çekilişe göre gösterilir.`}
+        </p>
         <ul className="divide-y divide-slate-800">
           {coupons.map((c) => (
             <li key={c.id} className="py-2.5 flex items-center justify-between gap-3">

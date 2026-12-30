@@ -5,7 +5,7 @@ import { errorText, shareUrl } from "@/lib/api";
 import { Ball, ComboBalls } from "@/components/Ball";
 import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
 import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
-import ResultTab from "@/components/coupon/ResultTab";
+import ResultTab, { PlayedResult } from "@/components/coupon/ResultTab";
 import PlayPanel from "@/components/coupon/PlayPanel";
 import ImportTab from "@/components/coupon/ImportTab";
 import OptimizeTab from "@/components/coupon/OptimizeTab";
@@ -258,7 +258,7 @@ const ShareRow = ({ c }) => {
 };
 
 // Oynanan kupon: tarih, ödenen tutar, işareti geri alma ve grubun ortak karnesi
-const PlayedRow = ({ c, drafts }) => {
+const PlayedRow = ({ c, drafts, onResult }) => {
   const { unmarkPlayed } = useCoupon();
   const [report, setReport] = useState(false);
   const p = c.play;
@@ -271,6 +271,7 @@ const PlayedRow = ({ c, drafts }) => {
     <div className="mt-2.5 pt-2.5 border-t border-slate-800 space-y-2" data-testid={`coupon-played-${c.id}`}>
       <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-200"><Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" /> Oynandı · {fmtDay(p.date)} · {money(p.paid)}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold">
+        <button type="button" data-testid={`coupon-played-result-${c.id}`} onClick={onResult} className="text-amber-400 hover:text-amber-300">Sonucu gör</button>
         <button type="button" data-testid={`coupon-unplay-${c.id}`} onClick={undo} className="inline-flex items-center gap-1 text-slate-400 hover:text-amber-300"><Undo2 className="h-3.5 w-3.5" /> İşareti geri al</button>
         {mates.length > 1 && !!gameOf(c.game).bonusMax && <button type="button" data-testid={`coupon-group-report-${c.id}`} aria-expanded={report} onClick={() => setReport(!report)} className="text-slate-400 hover:text-amber-300">{p.group_name} karnesi ({mates.length} kupon)</button>}
       </div>
@@ -279,7 +280,7 @@ const PlayedRow = ({ c, drafts }) => {
   );
 };
 
-const SavedTab = ({ onOpened, onPlay }) => {
+const SavedTab = ({ onOpened, onPlay, onResult }) => {
   const { drafts, coupons, openDraft, deleteDraft } = useCoupon();
   const [picked, setPicked] = useState(null); // null: tek tek; dizi: birlikte işaretlenecek kuponlar
   const waiting = drafts.filter((c) => c.status !== "oynandi");
@@ -332,7 +333,7 @@ const SavedTab = ({ onOpened, onPlay }) => {
             <ExportButtons coupon={c} testId={`coupon-saved-export-${c.id}`} />
           </div>
           <ShareRow c={c} />
-          {c.status === "oynandi" ? <PlayedRow c={c} drafts={drafts} /> : !picked && (
+          {c.status === "oynandi" ? <PlayedRow c={c} drafts={drafts} onResult={() => onResult(c)} /> : !picked && (
             <button type="button" data-testid={`coupon-play-${c.id}`} onClick={() => onPlay([c])} className="btn btn-ghost mt-2.5 w-full justify-center text-sm"><Check className="h-4 w-4" /> Oynandı Olarak İşaretle</button>
           )}
         </div>
@@ -355,6 +356,7 @@ const CouponDock = ({ onTab }) => {
   const [importing, setImporting] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
   const [playing, setPlaying] = useState(null); // oynandı olarak işaretlenecek kuponlar
+  const [viewing, setViewing] = useState(null); // sonucu görüntülenen oynanmış kupon
   const n = draft.columns.length;
   const totalCols = GAME_IDS.reduce((s, g) => s + coupons[g].columns.length, 0);
 
@@ -387,6 +389,8 @@ const CouponDock = ({ onTab }) => {
             </div>
           ) : playing && user ? (
             <PlayPanel coupons={playing} onClose={() => { setPlaying(null); setTab("saved"); }} />
+          ) : viewing && user ? (
+            <PlayedResult coupon={viewing} onClose={() => { setViewing(null); setTab("saved"); }} />
           ) : importing ? (
             <ImportTab onClose={() => { setImporting(false); setTab("draft"); }} />
           ) : optimizing ? (
@@ -405,7 +409,7 @@ const CouponDock = ({ onTab }) => {
                 </button>
               </nav>
               {tab !== "saved" && <GameBar />}
-              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} onPlay={setPlaying} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} onImport={() => setImporting(true)} onOptimize={() => setOptimizing(true)} />}
+              {tab === "saved" && user ? <SavedTab onOpened={() => setTab("draft")} onPlay={setPlaying} onResult={setViewing} /> : tab === "result" ? <ResultTab onNeedAuth={() => setAuthFor("result")} /> : <DraftTab onNeedAuth={() => setAuthFor("save")} onImport={() => setImporting(true)} onOptimize={() => setOptimizing(true)} />}
             </>
           )}
         </section>
