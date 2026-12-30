@@ -2,11 +2,12 @@ import { useState } from "react";
 import { Ticket, X, Trash2, Save, Loader2, FilePlus2, LogOut, FolderOpen, UserRound, Share2, Copy, Check, Link2Off, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { errorText, shareUrl } from "@/lib/api";
-import { ComboBalls } from "@/components/Ball";
+import { Ball, ComboBalls } from "@/components/Ball";
 import { useCoupon, columnKey, MAX_COLUMNS } from "@/context/CouponContext";
 import { GAMES, GAME_IDS, gameOf } from "@/lib/games";
 import ResultTab from "@/components/coupon/ResultTab";
 import ImportTab from "@/components/coupon/ImportTab";
+import { BonusControls, BonusPicker, CouponReport } from "@/components/coupon/BonusPanel";
 import ExportButtons from "@/components/coupon/ExportButtons";
 import { useSite } from "@/context/SiteContext";
 import { legalUrl } from "@/lib/site";
@@ -99,6 +100,7 @@ const DraftTab = ({ onNeedAuth, onImport }) => {
   const { user, draft, removeColumn, setName, newDraft, saveDraft, saving, game: gameId } = useCoupon();
   const game = gameOf(gameId);
   const n = draft.columns.length;
+  const [picking, setPicking] = useState(null); // artı topu seçilen kolon
 
   const save = () => (user ? saveDraft() : onNeedAuth());
   const clear = async () => {
@@ -116,6 +118,8 @@ const DraftTab = ({ onNeedAuth, onImport }) => {
         {draft.id && (
           <p className="text-[11px] text-center text-slate-500">Kayıtlı taslak düzenleniyor · <span className="text-slate-300">{draft.name}</span></p>
         )}
+        {!!game.bonusMax && <BonusControls />}
+        {!!game.bonusMax && n > 0 && <CouponReport columns={draft.columns} />}
         {n === 0 ? (
           <div className="coupon-bubble coupon-bubble-in text-sm text-slate-300 leading-relaxed" data-testid="coupon-empty">
             {game.label} kuponunuz boş. {game.id === "superloto"
@@ -124,12 +128,25 @@ const DraftTab = ({ onNeedAuth, onImport }) => {
             <button type="button" data-testid="coupon-import-empty" onClick={onImport} className="btn btn-ghost mt-3 w-full justify-center"><ScanLine className="h-4 w-4" /> Dosyadan ya da fotoğraftan aktar</button>
           </div>
         ) : draft.columns.map((c, i) => (
-          <div key={columnKey(c)} data-testid={`coupon-column-${i}`} className="coupon-bubble coupon-bubble-out flex items-center gap-2">
+          <div key={columnKey(c)} data-testid={`coupon-column-${i}`} className="coupon-bubble coupon-bubble-out">
+          <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] text-slate-500 w-5 shrink-0 text-right">{i + 1}</span>
-            <div className="flex-1 min-w-0"><ComboBalls main={c.main_numbers} bonus={c.bonus_number} size="xs" /></div>
+            <div className="flex-1 min-w-0 flex items-center flex-wrap gap-1">
+              <ComboBalls main={c.main_numbers} bonus={game.bonusMax ? null : c.bonus_number} size="xs" />
+              {!!game.bonusMax && (
+                <>
+                  <span className="text-slate-500 font-mono text-xs">+</span>
+                  <button type="button" data-testid={`coupon-bonus-${i}`} onClick={() => setPicking(picking === columnKey(c) ? null : columnKey(c))} aria-expanded={picking === columnKey(c)}
+                    aria-label={`${i + 1}. kolonun artı topu ${c.bonus_number}, değiştir`} title="Artı topu değiştir" className="rounded-full hover:ring-2 hover:ring-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"><Ball n={c.bonus_number} bonus size="xs" /></button>
+                  {c.bonus_by && <span data-testid={`coupon-bonus-tag-${i}`} title={`Havuzdaki artı top: ${c.source_bonus}`} className="ml-0.5 rounded px-1 py-0.5 bg-slate-800 text-[10px] font-semibold text-slate-300">{c.bonus_by === "elle" ? "elle" : "dengelendi"}</span>}
+                </>
+              )}
+            </div>
             <button onClick={() => removeColumn(columnKey(c))} className="p-1 rounded text-slate-500 hover:text-rose-400 shrink-0" aria-label="Kolonu çıkar" data-testid={`coupon-remove-${i}`}>
               <X className="h-3.5 w-3.5" />
             </button>
+          </div>
+          {picking === columnKey(c) && !!game.bonusMax && <BonusPicker columns={draft.columns} index={i} onDone={() => setPicking(null)} />}
           </div>
         ))}
       </div>

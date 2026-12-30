@@ -84,6 +84,14 @@ yarn start
 - Dışa aktarma: `GET /api/coupons/{id}/export`, `POST /api/coupons/export` (kaydedilmemiş kupon),
   `POST /api/coupons/result-export` (son çekilişe göre sonuç); `?format=pdf|png|jpg`. Görseller Pillow ile çizilir,
   yazı tipi sistemden alınır (Windows: Segoe UI / Arial, Linux: DejaVu / Liberation).
+- **Dengeli Artı Top** (yalnızca Şans Topu, `frontend/src/lib/bonus.js`): anahtar açıkken (varsayılan) kupona eklenen kolona
+  kuponda en az kullanılan artı top verilir; "Artı Topları Dengele" tüm kolonları yeniden dağıtır (her artı top en az
+  ⌊N/14⌋, en fazla ⌈N/14⌉ kez; aynı artı topu alanların ortak ana sayısı en az), artı topa tıklanarak elle de seçilir.
+  Havuz ve ana sayılar değişmez. Artı topu havuzdakinden farklı kolon, taslakta `source_bonus` ve `bonus_by`
+  (`dengeli` / `elle`) taşır; çıktı ve paylaşımda bunlar yer almaz.
+- **Kupon karnesi:** ihtimal = k/14 + (1 − k/14) × p3 (k: farklı artı top sayısı). p3'ü `POST /api/coupons/three-plus`
+  278.256 beşlinin tamamını tarayarak bulur ve önbelleğe alır (`backend/prize_odds.py`). Kolon ücreti yönetim panelinde
+  Ayarlar › Şans Topu kolon ücreti (varsayılan 15 TL).
 - İçe aktarma: `POST /api/coupons/scan` (girişsiz; PDF/PNG/JPG, en fazla 10 MB) dosyadaki ya da fotoğraftaki kolonları okur,
   **hiçbir şey kaydetmez**; sonucu kullanıcı kontrol ekranında düzeltip açık kupona aktarır. Yazı tanıma (RapidOCR) sunucuda
   çalışır, görsel dış servise gitmez (`coupon_scan.py`):
@@ -139,6 +147,7 @@ değişince yeniden başlar ve havuzu birkaç saniye yeniden yükler.
 backend'le çalışır (aksi halde atlanır): backend'i ve pytest'i `$env:DB_NAME = "sans_topu_havuz_test"` ile, ayrı bir portta açın.
 Gerçek veritabanında aydınlatma metni ya da sözleşme yayındaysa hesap açan diğer testler de kayıt onayı eksik diye başarısız olur;
 onları da test veritabanında çalıştırın.
+Artı top dağıtımının testleri ön yüzdedir (backend gerekmez): `cd frontend`, `$env:CI = "true"; yarn test src/lib/bonus.test.js`.
 Yalnızca belirli dosyaları çalıştırmak için: `... -m pytest tests/test_coupons.py tests/test_draws.py -q`
 
 ## Veri

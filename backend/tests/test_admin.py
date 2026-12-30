@@ -181,6 +181,11 @@ def test_settings_and_legal_flow(admin, mongo):
     call("POST", "/site/track", json={"sid": sid, "kind": "view", "page": "dashboard"})
     assert not mongo.visitor_sessions.find_one({"_id": sid})
     assert put().json()["contact_email"] is None
+    assert put().json()["sanstopu_column_price"] == 15  # varsayılan
+    assert put(sanstopu_column_price=22.5).json()["sanstopu_column_price"] == 22.5
+    assert put().json()["sanstopu_column_price"] == 22.5  # verilmezse değişmez
+    assert call("GET", "/site/home").json()["settings"]["sanstopu_column_price"] == 22.5
+    assert put(sanstopu_column_price=0).status_code == 422
 
     text = "Deneme metni. " * 10
     pub = lambda body: call("POST", "/admin/legal/sozlesme/publish", admin, json={"title": "Sözleşme", "body": body})  # noqa: E731

@@ -2,10 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { toast } from "sonner";
 import { authApi, couponApi, errorText, downloadBlob, TOKEN_KEY } from "@/lib/api";
 import { GAME_IDS, gameOf } from "@/lib/games";
+import { BY_HAND, balanceColumns, planAdd, withBonus } from "@/lib/bonus";
 
 // Her oyunun ayrı açık kuponu vardır (Şans Topu için eski anahtar korunur)
 const DRAFT_KEYS = { sanstopu: "coupon-draft", superloto: "coupon-draft-superloto" };
 const GAME_KEY = "coupon-game";
+const BALANCED_KEY = "coupon-balanced-bonus"; // "0": kapalı; varsayılan açık
 const EMPTY_DRAFT = { id: null, name: "", columns: [] };
 export const MAX_COLUMNS = 20;
 
@@ -15,6 +17,11 @@ export const toColumn = (main, bonus) => {
   if (bonus != null) col.bonus_number = Number(bonus);
   return col;
 };
+// Kayıtlı kolon: artı topu havuzdakinden farklıysa etiketi de korunur
+const storedColumn = (c) => ({
+  ...toColumn(c.main_numbers, c.bonus_number),
+  ...(c.source_bonus != null && c.bonus_by ? { source_bonus: c.source_bonus, bonus_by: c.bonus_by } : {}),
+});
 export const EXPORT_FORMATS = ["pdf", "png", "jpg"];
 
 export const fileStem = (name) =>
@@ -26,11 +33,13 @@ export const columnKey = (c) => `${c.main_numbers.join("-")}${c.bonus_number != 
 const readDraft = (game) => {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT_KEYS[game]));
-    if (d && Array.isArray(d.columns)) return { id: d.id || null, name: d.name || "", columns: d.columns.map((c) => toColumn(c.main_numbers, c.bonus_number)) };
+    if (d && Array.isArray(d.columns)) return { id: d.id || null, name: d.name || "", columns: d.columns.map(storedColumn) };
   } catch { /* bozuk kayıt: boş başla */ }
   return EMPTY_DRAFT;
 };
 const readAll = () => Object.fromEntries(GAME_IDS.map((g) => [g, readDraft(g)]));
+
+const signature = (columns) => columns.map(columnKey).join("|");
 
 const CouponContext = createContext(null);
 
@@ -42,6 +51,8 @@ export const CouponProvider = ({ children }) => {
   const [drafts, setDrafts] = useState([]);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [balanced, setBalancedState] = useState(() => localStorage.getItem(BALANCED_KEY) !== "0");
+  const [undo, setUndo] = useState(null); // son dengelemeden önceki kolonlar
   const draft = coupons[game];
 
   // Etkin oyunun açık kuponunu günceller; target verilirse o oyunun kuponunu
@@ -87,25 +98,35 @@ export const CouponProvider = ({ children }) => {
     toast.success(mode === "register" ? "Hesabınız oluşturuldu" : "Giriş yapıldı");
   };
 
+  const setBalanced = (on) => { localStorage.setItem(BALANCED_KEY, on ? "1" : "0"); setBalancedState(on); };
+
   // Kolonlar geldikleri oyunun açık kuponuna eklenir ve kutu o oyuna geçer
   const addColumns = (cols, target = "sanstopu") => {
     const current = coupons[target];
     if (target !== game) setGame(target);
-    const have = new Set(current.columns.map(columnKey));
-    const fresh = [];
-    for (const c of cols) {
-      const k = columnKey(c);
-      if (!have.has(k)) { have.add(k); fresh.push(c); }
-    }
-    const room = MAX_COLUMNS - current.columns.length;
-    const accepted = fresh.slice(0, Math.max(0, room));
+    const { accepted, freshCount } = planAdd(current.columns, cols, { balanced: balanced && !!gameOf(target).bonusMax, max: MAX_COLUMNS });
     if (accepted.length) setDraft((d) => ({ ...d, columns: [...d.columns, ...accepted] }), target);
-    if (fresh.length > accepted.length) toast.warning(`Bir kupona en fazla ${MAX_COLUMNS} kolon eklenebilir`);
-    else if (!fresh.length) toast.info("Seçilen kolonlar zaten kuponda");
+    if (freshCount > accepted.length) toast.warning(`Bir kupona en fazla ${MAX_COLUMNS} kolon eklenebilir`);
+    else if (!freshCount) toast.info("Seçilen kolonlar zaten kuponda");
     else toast.success(`${accepted.length} kolon ${gameOf(target).label} kuponuna eklendi`);
     if (accepted.length) setOpen(true);
     return accepted.length;
   };
+
+  // Şans Topu artı topları: yalnızca açık kupondaki kolonlar değişir
+  const balanceBonuses = () => {
+    const before = coupons.sanstopu.columns;
+    const after = balanceColumns(before);
+    setUndo({ before, after: signature(after) });
+    setDraft((d) => ({ ...d, columns: after }), "sanstopu");
+  };
+  const canUndoBalance = !!undo && undo.after === signature(coupons.sanstopu.columns);
+  const undoBalance = () => {
+    if (!canUndoBalance) return;
+    setDraft((d) => ({ ...d, columns: undo.before }), "sanstopu");
+    setUndo(null);
+  };
+  const setBonus = (index, bonus) => setDraft((d) => ({ ...d, columns: d.columns.map((c, i) => (i === index ? withBonus(c, bonus, BY_HAND) : c)) }), "sanstopu");
 
   const removeColumn = (key) => setDraft((d) => ({ ...d, columns: d.columns.filter((c) => columnKey(c) !== key) }));
   const setName = (name) => setDraft((d) => ({ ...d, name }));
@@ -144,7 +165,7 @@ export const CouponProvider = ({ children }) => {
 
   const openDraft = (c) => {
     const target = gameOf(c.game).id;
-    setDraft({ id: c.id, name: c.name, columns: c.columns.map((x) => toColumn(x.main_numbers, x.bonus_number)) }, target);
+    setDraft({ id: c.id, name: c.name, columns: c.columns.map(storedColumn) }, target);
     setGame(target);
   };
 
@@ -210,9 +231,10 @@ export const CouponProvider = ({ children }) => {
   const value = useMemo(() => ({
     user, authReady, authenticate, logout,
     draft, drafts, open, setOpen, saving, game, setGame, coupons,
+    balanced, setBalanced, balanceBonuses, canUndoBalance, undoBalance, setBonus,
     addColumns, removeColumn, setName, newDraft, importCoupon, saveDraft, openDraft, deleteDraft, exportCoupon, shareDraft, unshareDraft,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [user, authReady, coupons, game, drafts, open, saving]);
+  }), [user, authReady, coupons, game, drafts, open, saving, balanced, undo]);
 
   return <CouponContext.Provider value={value}>{children}</CouponContext.Provider>;
 };

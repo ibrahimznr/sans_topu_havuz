@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { siteApi, setTracking, track } from "@/lib/site";
 
-const EMPTY = { banners: [], stories: [], campaigns: [], legal: [], settings: { registration_open: true, visitor_tracking: false } };
+const EMPTY = { banners: [], stories: [], campaigns: [], legal: [], settings: { registration_open: true, visitor_tracking: false, sanstopu_column_price: 15 } };
 const SiteContext = createContext(EMPTY);
 
 // Yönetim panelinden gelen içerik; okunamazsa site içeriksiz çalışmaya devam eder

@@ -36,6 +36,7 @@ const SiteSettings = () => {
         <div className="grid md:grid-cols-2 gap-4">
           <Field label="Duyuru şeridi" hint="Tüm sayfaların üstünde görünür; boşsa gizlenir"><input className="field w-full" data-testid="settings-announcement" maxLength={200} value={d.announcement || ""} onChange={(e) => set({ announcement: e.target.value })} /></Field>
           <Field label="İletişim e-postası" hint="Sitenin altında herkese görünür; boşsa gizlenir"><input className="field w-full" type="email" maxLength={254} value={d.contact_email || ""} onChange={(e) => set({ contact_email: e.target.value })} /></Field>
+          <Field label="Şans Topu kolon ücreti (TL)" hint="Kupon karnesindeki toplam maliyet bununla hesaplanır"><input className="field w-full" data-testid="settings-column-price" type="number" inputMode="decimal" required min="0.01" max="10000" step="0.01" value={d.sanstopu_column_price ?? ""} onChange={(e) => set({ sanstopu_column_price: e.target.value })} /></Field>
         </div>
         <Check label="Yeni üyelik açık" hint="Kapalıyken yeni hesap açılamaz, mevcut üyeler girebilir" checked={d.registration_open} onChange={(v) => set({ registration_open: v })} testId="settings-registration" />
         <Check label="Ziyaretçi hareketlerini kaydet" hint="Kapalıyken Canlı hareketler ve günlük ziyaret dolmaz" checked={d.visitor_tracking} onChange={(v) => set({ visitor_tracking: v })} testId="settings-tracking" />

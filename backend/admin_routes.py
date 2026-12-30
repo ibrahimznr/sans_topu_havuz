@@ -109,6 +109,7 @@ class SettingsIn(Strict):
     visitor_tracking: bool
     contact_email: Optional[str] = Field(default=None, max_length=254, pattern=r"^([^@\s]+@[^@\s]+\.[^@\s]+)?$")
     announcement: Optional[str] = Field(default=None, max_length=200)
+    sanstopu_column_price: Optional[float] = Field(default=None, gt=0, le=10000)  # verilmezse değişmez
 
 
 class LegalIn(Strict):
@@ -386,7 +387,8 @@ def make_admin_router(db, current_user: Callable) -> APIRouter:
 
     @router.put("/settings")
     async def write_settings(body: SettingsIn, u: dict = Depends(admin)):
-        data = {k: (v or None) if DEFAULT_SETTINGS[k] is None else v for k, v in body.model_dump().items()}
+        data = {k: (v or None) if DEFAULT_SETTINGS[k] is None else v for k, v in body.model_dump().items()
+                if not (k == "sanstopu_column_price" and v is None)}
         await db.site_settings.update_one({"_id": "site"}, {"$set": data}, upsert=True)
         await log(u, "Site ayarları güncellendi", "Ayarlar")
         return await get_settings(db)

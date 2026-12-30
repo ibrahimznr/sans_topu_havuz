@@ -14,6 +14,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from coupon_render import render, render_result
+from prize_odds import TOTAL_FIVES, three_plus_count
 
 MAX_COLUMNS = 20
 MAX_COUPONS = 200
@@ -31,6 +32,11 @@ def game_of(d: dict) -> str:
     return d.get("game") or "sanstopu"  # oyun alanı eklenmeden önceki kuponlar Şans Topu'dur
 
 
+def numbers_only(columns: List[dict]) -> List[dict]:
+    """Çıktı ve paylaşımda yalnızca kolonun güncel sayıları yer alır; havuzdaki artı top ve etiketi yer almaz."""
+    return [{k: c[k] for k in ("main_numbers", "bonus_number") if k in c} for c in columns]
+
+
 def file_stem(name: str) -> str:
     ascii_name = unicodedata.normalize("NFKD", name.replace("ı", "i").replace("İ", "I")).encode("ascii", "ignore").decode()
     return re.sub(r"[^A-Za-z0-9]+", "_", ascii_name).strip("_")[:60] or "kupon"
@@ -38,6 +44,7 @@ def file_stem(name: str) -> str:
 
 async def export_response(name: str, columns: List[dict], fmt: str, draw_doc: Optional[dict] = None,
                           game: str = "sanstopu") -> Response:
+    columns = numbers_only(columns)
     if draw_doc:
         data = await asyncio.to_thread(render_result, name, columns, draw_doc, fmt, game)
         stem = file_stem(name) + "_sonuc"
@@ -53,6 +60,9 @@ class Column(BaseModel):
     model_config = ConfigDict(extra="forbid")
     main_numbers: List[int] = Field(min_length=5, max_length=6)
     bonus_number: Optional[int] = None  # Süper Loto'da yok
+    # Yalnızca artı topu havuzdakinden farklı kolonda: havuzdaki değer ve nasıl değiştiği
+    source_bonus: Optional[int] = Field(default=None, ge=1, le=14)
+    bonus_by: Optional[Literal["dengeli", "elle"]] = None
 
     @field_validator("main_numbers")
     @classmethod
@@ -79,7 +89,9 @@ class CouponIn(BaseModel):
                 raise ValueError(f"{'Ana sayılar' if bonus_max else 'Sayılar'} birbirinden farklı olmalıdır.")
             if bonus_max and not (c.bonus_number and 1 <= c.bonus_number <= bonus_max):
                 raise ValueError(f"Artı top 1-{bonus_max} arasında olmalıdır.")
-            if not bonus_max and c.bonus_number is not None:
+            if (c.source_bonus is None) != (c.bonus_by is None):
+                raise ValueError("Artı top etiketi eksik.")
+            if not bonus_max and (c.bonus_number is not None or c.source_bonus is not None):
                 raise ValueError("Süper Loto kolonunda artı top olmaz.")
         return self
 
@@ -96,6 +108,18 @@ class CouponIn(BaseModel):
                 seen.add(k)
                 out.append(c)
         return out
+
+
+class FivesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fives: List[List[int]] = Field(min_length=1, max_length=MAX_COLUMNS)
+
+    @field_validator("fives")
+    @classmethod
+    def check(cls, fives):
+        if any(len(f) != 5 or len(set(f)) != 5 or min(f) < 1 or max(f) > 34 for f in fives):
+            raise ValueError("Her kolonda 1-34 arasında 5 farklı ana sayı olmalıdır.")
+        return fives
 
 
 class ResultExportIn(CouponIn):
@@ -115,7 +139,7 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
 
     def shared_view(d: dict) -> dict:
         # Bağlantıyı açan herkes görür: sahibi, kupon id'si, e-posta vb. yok; yalnızca ad ve kolon sayıları.
-        return {"name": d["name"], "game": game_of(d), "status": d["status"], "columns": d["columns"],
+        return {"name": d["name"], "game": game_of(d), "status": d["status"], "columns": numbers_only(d["columns"]),
                 "updated_at": d["updated_at"]}
 
     async def find_shared(token: str) -> dict:
@@ -133,6 +157,13 @@ def make_coupons_router(db, current_user: Callable) -> APIRouter:
         if not draw_doc:
             raise HTTPException(400, "Henüz çekiliş girilmedi.")
         return draw_doc
+
+    # ---- Kupon karnesi (giriş gerektirmez) ----
+    @router.post("/three-plus")
+    def three_plus(body: FivesIn):
+        """Şans Topu: en az bir kolonda 3+ ana sayı tutma ihtimali; 278.256 beşlinin tamamı taranır, sonuç önbelleklenir."""
+        count = three_plus_count(body.fives)
+        return {"count": count, "total": TOTAL_FIVES, "p3": count / TOTAL_FIVES}
 
     # ---- Dışarıdan kupon aktarma (giriş gerektirmez; dosya kaydedilmez) ----
     scan_lock = asyncio.Lock()

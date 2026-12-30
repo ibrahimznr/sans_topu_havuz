@@ -11,7 +11,8 @@ LEGAL_KINDS = {
 # Kayıt olurken gösterilenler: aydınlatma metni "okudum", sözleşme "kabul ediyorum" olarak ayrı ayrı işaretlenir
 REGISTER_KINDS = ("aydinlatma", "sozlesme")
 CONTENT = {"banners": "site_banners", "stories": "site_stories", "campaigns": "site_campaigns"}
-DEFAULT_SETTINGS = {"registration_open": True, "visitor_tracking": True, "contact_email": None, "announcement": None}
+DEFAULT_SETTINGS = {"registration_open": True, "visitor_tracking": True, "contact_email": None, "announcement": None,
+                    "sanstopu_column_price": 15}
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 LINK_RE = re.compile(r"^(tab:[a-z0-9]{1,30}|https?://[^\s\"'<>]{3,500})$")
 
